@@ -916,3 +916,12 @@ details.box > summary::before { transition: transform .2s cubic-bezier(.2, .7, .
 .evrow { grid-template-columns: 250px minmax(0, 1fr); gap: 24px; }
 .evrow .who { flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 @media (max-width: 640px) { .evrow { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+/* Brand logos sit in the monochrome system: greyscale at rest, their own colour when the row,
+   card or link they belong to is hovered or focused. The single-colour marks already use the text colour. */
+.ic img { filter: grayscale(1) brightness(.7) contrast(1.4); transition: filter .3s ease; }
+:root[data-theme="dark"] .ic img { filter: grayscale(1) brightness(1.3) contrast(1.1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ic img { filter: grayscale(1) brightness(1.3) contrast(1.1); } }
+html:root a:hover .ic img, html:root a:focus-visible .ic img, html:root tr:hover .ic img, html:root .rl-row:hover .ic img, html:root .evrow:hover .ic img, html:root .vb-row:hover .ic img, html:root h1 .ic img { filter: none; }
+.ic-gram { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-family: var(--mono); font-weight: 500; }
+.pk.first { background: none; box-shadow: inset 0 0 0 1px var(--line); }
