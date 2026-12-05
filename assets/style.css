@@ -16,6 +16,7 @@
   --line: #c6c6c6;
   --line-2: #8a8a8a;
   --rule: #e4e4e4;
+  --cross: #999999;
   --accent: #000000;
   --accent-wash: #f1f1f1;
   --brand: #e23122;
@@ -51,6 +52,7 @@
     --line: #3d3d3d;
     --line-2: #6e6e6e;
     --rule: #242424;
+    --cross: #6e6e6e;
     --accent: #ffffff;
     --accent-wash: #1c1c1c;
     --brand: #e23122;
@@ -80,6 +82,7 @@
   --line: #3d3d3d;
   --line-2: #6e6e6e;
   --rule: #242424;
+  --cross: #6e6e6e;
   --accent: #ffffff;
   --accent-wash: #1c1c1c;
   --brand: #e23122;
@@ -672,15 +675,24 @@ a.fam, span.fam, .rl-name a.fam, .stack-table td a.fam { color: var(--text-3); f
 /* type */
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 h1, h2, h3, h4 { letter-spacing: -0.025em; }
-h1 { font-weight: 300; font-size: 36px; line-height: 1.05; }
-h2 { font-weight: 500; font-size: 20px; }
+h1 { font-weight: 300; font-size: 44px; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+h2 { font-weight: 300; font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
+h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
 .md h1, .md h2, .md h3, .md h4 { font-weight: 600; letter-spacing: -0.015em; }
-.hero { padding: 56px 0 20px; }
-.hero h1 { font-size: 60px; font-weight: 300; line-height: .98; letter-spacing: -0.035em; text-wrap: balance; }
-.hero p { font-weight: 300; line-height: 1.6; }
+.hero { position: relative; padding: 92px 0 72px; margin-bottom: 56px; }
+.hero h1 { font-size: 76px; font-weight: 300; line-height: .95; letter-spacing: -0.04em; max-width: 1000px; }
+.hero h1 b { font-weight: 600; }
+.hero p { font-size: 18px; font-weight: 300; line-height: 1.6; max-width: 600px; margin-top: 30px; }
+/* the hero's drafting lines: a full-bleed dashed floor and one vertical hairline, as on vgtc.io */
+.hero::after, .section::before, .page-h::after { content: ""; position: absolute; left: 50%; width: 100vw; transform: translateX(-50%); border-top: 1px dashed var(--line); }
+.hero::after { bottom: 0; }
+.hero::before { content: ""; position: absolute; right: 12%; top: -28px; bottom: 0; border-left: 1px solid var(--rule); }
 .page-h p.lede { font-weight: 300; }
-.layer-win, .f-num, .tile .v, .layer-pct { font-weight: 500; }
-.f-num { font-weight: 300; }
+.layer-win { font-weight: 600; letter-spacing: -0.03em; }
+.f-num, .tile .v, .layer-pct { font-weight: 300; letter-spacing: -0.04em; }
+.f-num { font-size: 52px; line-height: 1; }
+.tile .v { font-size: 36px; line-height: 1.15; margin-top: 10px; }
+.layer-pct { font-size: 34px; line-height: 1; }
 
 /* mono, uppercase micro-labels: the VGTC eyebrow */
 .hero .eyebrow, .page-h .eyebrow, .layer-name, .ctl > label, .ctl > .lbl, .search-panel .grp, .rl-head > div,
@@ -735,9 +747,8 @@ p a:hover, dd a:hover, .md a:hover, .about-list a:hover, .pipe-side a:hover, .fo
 
 /* boxes: no shadows or lifts; hover firms the dashed border up to solid black */
 a.layer, .finding, .ex, .mcard, .scard, .qtab { transition: border-color .15s, background-color .15s; }
-a.layer:hover, .finding:hover, .ex:hover, .mcard:hover, .scard:hover, .qtab:hover { border-color: var(--text); border-style: solid; transform: none; box-shadow: none; }
-.layer::before { top: -1px; bottom: -1px; left: -1px; width: 2px; background: var(--text); }
-.qtab.on { border: 1px solid var(--text); box-shadow: none; }
+a.layer:hover, .finding:hover, .ex:hover, .mcard:hover, .scard:hover, .qtab:hover { background: var(--surface-2); border-color: var(--line); transform: none; box-shadow: none; }
+.qtab.on { border: 1px solid var(--text); box-shadow: none; z-index: 1; background: var(--surface); }
 .qtab.on::after { left: -1px; right: -1px; height: 2px; background: var(--brand); }
 .situation { border-left: 2px solid var(--brand); font-weight: 300; }
 .peer.on { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--brand); }
@@ -749,9 +760,11 @@ a.layer:hover, .finding:hover, .ex:hover, .mcard:hover, .scard:hover, .qtab:hove
 
 /* controls: square, black when selected */
 .seg { background: none; border-style: solid; padding: 0; }
-.seg a, .seg button, .seg span.dis { padding: 5px 12px; }
 .seg a.on, .seg button.on { background: var(--text); color: var(--bg); box-shadow: none; }
 .chips a, .chip, .btn { border-style: solid; }
+.chips a, .seg a, .seg button, .seg span.dis { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; padding: 8px 12px; }
+.seg-run a { font-size: 10.5px; }
+.chips { gap: 8px; }
 .chips a:hover, .btn:hover, a.chip:hover { border-color: var(--text); }
 .chip { background: none; }
 .chip.run { font-size: 11px; letter-spacing: .06em; }
@@ -768,14 +781,136 @@ th { background: var(--bg); color: var(--text-2); border-bottom: 1px dashed var(
 .picks li:first-child .p { background: var(--text); color: var(--bg); }
 .empty-state { border-style: dashed; border-color: var(--line); }
 
+/* ---- structure: wide measure, generous sections, full-bleed dashed rules ---- */
+.top-in, main, .foot-in { max-width: 1280px; }
+main { padding-bottom: 112px; }
+.page-h { position: relative; padding: 44px 0 44px; margin-bottom: 44px; }
+.page-h::after { bottom: 0; }
+.page-h p.lede { font-size: 17px; line-height: 1.6; margin-top: 16px; max-width: 640px; }
+.page-h .eyebrow { margin-bottom: 18px; }
+.crumbs { margin: 4px 0 -20px; }
+.section { position: relative; margin-top: 80px; padding-top: 64px; }
+.section::before { top: 0; }
+.section-h { margin-bottom: 28px; row-gap: 12px; }
+.section-h h2 { flex: 1 1 auto; }
+.stack-foot { margin-top: 22px; }
+.stack-push { margin-top: 22px; }
+.section-h p { font-size: 15px; font-weight: 300; line-height: 1.6; color: var(--text-2); max-width: 720px; }
+.section-h .more { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; text-decoration: none; }
+.stack-wrap { margin-top: 0; }
+.stack-sit { font-weight: 300; font-size: 16px; }
+.card { padding: 24px 26px; }
+
+/* ---- grids read as one drawn sheet: cells share dashed lines, crosses mark the corners ---- */
+.layers, .tiles, .findings, .explore, .qtabs, .grid-cards { position: relative; gap: 0; padding: 0 1px 1px 0; }
+.layers > *, .tiles > *, .findings > *, .explore > *, .qtabs > *, .grid-cards > * { margin: 0 -1px -1px 0; position: relative; }
+.layers::after, .tiles::after, .findings::after, .explore::after, .qtabs::after, .grid-cards::after, .filters::after {
+  content: ""; position: absolute; inset: -6px; pointer-events: none; z-index: 2;
+  background:
+    linear-gradient(var(--cross), var(--cross)) left 5px top 0 / 1px 11px no-repeat, linear-gradient(var(--cross), var(--cross)) left 0 top 5px / 11px 1px no-repeat,
+    linear-gradient(var(--cross), var(--cross)) right 5px top 0 / 1px 11px no-repeat, linear-gradient(var(--cross), var(--cross)) right 0 top 5px / 11px 1px no-repeat,
+    linear-gradient(var(--cross), var(--cross)) left 5px bottom 0 / 1px 11px no-repeat, linear-gradient(var(--cross), var(--cross)) left 0 bottom 5px / 11px 1px no-repeat,
+    linear-gradient(var(--cross), var(--cross)) right 5px bottom 0 / 1px 11px no-repeat, linear-gradient(var(--cross), var(--cross)) right 0 bottom 5px / 11px 1px no-repeat;
+}
+.filters { position: relative; background: none; padding: 18px 20px; margin: -1px 0 40px; }
+.qtabs { margin-bottom: 0; }
+.tile, .qtab { padding: 22px 24px; }
+.finding, .ex { padding: 26px 28px; }
+.qtab-l { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+
+/* the stack: numbered rows with a red arrow, like the vgtc.io service list */
+.layers { counter-reset: layer; }
+.layer { counter-increment: layer; padding: 30px 64px 30px 28px; grid-template-columns: 240px minmax(0, 1fr) 250px; }
+.layer-name::before { content: "0" counter(layer); color: var(--text-3); margin-right: 14px; }
+.layer-role { margin-top: 4px; padding-left: 31px; }
+a.layer::before { content: "\2192"; position: absolute; left: auto; right: 26px; top: 28px; bottom: auto; width: auto; background: none; color: var(--brand); font-size: 15px; transition: transform .2s; }
+a.layer:hover::before { transform: translateX(4px); }
+.layer-win { font-size: 30px; }
+.ex b, .ex strong { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+
+/* numerals in data columns are set in mono, so they line up like a ledger */
+.rl-n, .rl-v, td.r, .vb-num { font-family: var(--mono); font-size: 12px; letter-spacing: 0; }
+.rl-n { color: var(--text-3); }
+.bar, .bar-track { height: 8px; }
+.meter { height: 3px; margin-top: 14px; }
+.rl-row > div { padding: 11px 0; }
+th, td { padding: 12px 16px; }
+th { padding-top: 14px; padding-bottom: 14px; }
+.search { width: 300px; }
+.big-search { width: 100%; max-width: 560px; margin-bottom: 32px; }
+.big-search input { height: 46px; }
+.search input { border-style: dashed; height: 34px; }
+.search input::placeholder { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; }
+.big-search input::placeholder { font-size: 11.5px; }
+.theme { width: 34px; height: 34px; border-style: dashed; }
+.foot-in { padding-bottom: 48px; }
+
 @media (max-width: 980px) {
   .top-in { padding-top: 12px; padding-bottom: 12px; }
   .nav a { min-height: 32px; }
 }
+@media (max-width: 980px) {
+  .hero::before { display: none; }
+  .hero h1 { font-size: 56px; }
+  .layer { grid-template-columns: 200px minmax(0, 1fr) 200px; }
+}
 @media (max-width: 640px) {
-  h1 { font-size: 28px; }
-  .hero { padding-top: 28px; }
-  .hero h1 { font-size: 38px; }
+  h1 { font-size: 32px; }
+  h2 { font-size: 24px; }
+  .hero { padding: 40px 0 44px; margin-bottom: 36px; }
+  .hero h1 { font-size: 40px; }
+  .hero p { font-size: 16px; margin-top: 22px; }
+  .page-h { padding: 24px 0 28px; margin-bottom: 28px; }
+  .section { margin-top: 56px; padding-top: 44px; }
+  .layer { grid-template-columns: minmax(0, 1fr); padding: 22px 44px 22px 20px; }
+  .layer-role { padding-left: 0; }
+  a.layer::before { right: 18px; top: 20px; }
+  .search { width: 100%; }
+  th, td { padding: 9px 10px; }
   .brand .brand-sub { margin-left: 8px; padding-left: 8px; }
   .nav { gap: 18px; }
+}
+
+/* ---- motion: quiet, quick, and off entirely for visitors who ask for less ---- */
+a, button, .chip, .peer, .rl-row > div, tbody td, .search input, .filter { transition: color .18s ease, background-color .18s ease, border-color .18s ease, opacity .18s ease; }
+.top { transition: box-shadow .25s ease, border-color .25s ease; }
+.top[data-scrolled="true"] { border-bottom-style: solid; border-bottom-color: var(--rule); box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
+.ex b { display: inline-block; transition: transform .25s cubic-bezier(.2, .7, .2, 1); }
+.ex:hover b { transform: translateX(4px); }
+details.box > summary::before { transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @keyframes draw { from { transform: translateX(-50%) scaleX(0); } }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+  @keyframes drift { to { transform: translateX(-72px); } }
+
+  /* fill-mode is backwards only: a finished animation must not leave a stacking context behind,
+     or the search panel would slide under the section that follows it */
+  main.enter > * { animation: rise .7s cubic-bezier(.2, .7, .2, 1) backwards; }
+  main.enter > *:nth-child(2) { animation-delay: .08s; }
+  main.enter > *:nth-child(3) { animation-delay: .16s; }
+  main.enter > *:nth-child(4) { animation-delay: .24s; }
+  main.enter > *:nth-child(n+5) { animation-delay: .3s; }
+  main.enter > .hero { animation: none; }
+  main.enter > .hero > * { animation: rise .8s cubic-bezier(.2, .7, .2, 1) backwards; }
+  main.enter > .hero > h1 { animation-delay: .08s; }
+  main.enter > .hero > p { animation-delay: .18s; }
+  main.enter > .hero::after, main.enter > .page-h::after { animation: draw 1s cubic-bezier(.2, .7, .2, 1) backwards; }
+  main.enter .layer { animation: rise .7s cubic-bezier(.2, .7, .2, 1) backwards; }
+  main.enter .layer:nth-child(1) { animation-delay: .28s; }
+  main.enter .layer:nth-child(2) { animation-delay: .36s; }
+  main.enter .layer:nth-child(3) { animation-delay: .44s; }
+  main.enter .layer:nth-child(4) { animation-delay: .52s; }
+
+  /* bars grow from the axis whenever the numbers change */
+  .bar, .meter i, .seg-bar { transform-origin: left center; animation: grow .9s cubic-bezier(.2, .7, .2, 1) backwards; }
+  main.enter .bar, main.enter .meter i, main.enter .seg-bar { animation-delay: .35s; }
+
+  .hero::before { animation: drift 18s ease-in-out infinite alternate; }
+  .search-panel:not([hidden]) { animation: drop .2s cubic-bezier(.2, .7, .2, 1); }
+  .tip:not([hidden]) { animation: fade .15s ease; }
+  details.box[open] > .in { animation: fade .3s ease; }
 }

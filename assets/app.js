@@ -516,7 +516,7 @@
     return `
       <section class="hero">
         <div class="eyebrow">${D.models.length} AI models · ${fmtInt(D.manifest.counts.exported_answers)} reviewed answers</div>
-        <h1>If AI ran your dark factory, <br>what would it build on?</h1>
+        <h1>If AI ran your dark factory, <br><b>what would it build on?</b></h1>
         <p>In a dark factory, AI agents build software with no human in the loop, down to choosing their own tools. We gave ${D.models.length} models real situations and asked for their top framework, model, provider and cloud. This is the stack they pick.</p>
       </section>
 
@@ -1237,6 +1237,8 @@
     if (mount) mount();
     document.title = (title ? title + ' · ' : '') + 'Dark Factory Index';
     $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === p0 || (a.dataset.nav === 'models' && p0 === 'model') || (a.dataset.nav === 'catalog' && p0 === 'item') || (a.dataset.nav === 'scenarios' && (p0 === 'scenario' || p0 === 'answer'))));
+    // Entrance motion only when the page changes, not when a filter re-renders the same page.
+    main.classList.toggle('enter', path !== lastPath);
     if (path !== lastPath) window.scrollTo(0, 0);
     lastPath = path;
     hideTip();
@@ -1297,6 +1299,11 @@
     const m = D.manifest;
     $('#foot').innerHTML = `<span>Data: ${esc(m.title)} · <code>${esc(m.campaign)}</code></span><span>Data generated ${esc(fmtDate(m.generated_at))}</span><span>Catalog revision ${esc(m.catalog_revision)}</span><span>API spend so far ${fmtUsd(D.spend)}</span><a href="#/about">About the experiment</a><span>© 2026 VG Tech · Code <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · Data <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/data/LICENSE" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>`;
     window.addEventListener('hashchange', route);
+    // The header lifts off the page once content slides under it.
+    const top = $('.top');
+    const onScroll = () => { const s = String(window.scrollY > 8); if (top.dataset.scrolled !== s) top.dataset.scrolled = s; };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
     route();
   }
   boot();
