@@ -1206,6 +1206,30 @@
   }
 
   // ---------- router ----------
+  // Sections below the hero fade up as they scroll into view. Skipped for reduced motion, and
+  // when there is no observer the content simply stays visible.
+  let revealIO = null;
+  function reveal(main) {
+    if (revealIO) revealIO.disconnect();
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    revealIO = new IntersectionObserver((entries) => {
+      let n = 0;
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const el = en.target;
+        el.style.transitionDelay = `${n++ * 90}ms`;
+        el.classList.add('in');
+        revealIO.unobserve(el);
+        setTimeout(() => { el.style.transitionDelay = ''; }, 1200);
+      });
+    }, { rootMargin: '0px 0px -6% 0px' });
+    [...main.children].forEach((el) => {
+      if (el.classList.contains('hero')) return;
+      el.classList.add('rv');
+      revealIO.observe(el);
+    });
+  }
+
   let routeToken = 0;
   let lastPath = null;
   function route() {
@@ -1239,6 +1263,7 @@
     $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === p0 || (a.dataset.nav === 'models' && p0 === 'model') || (a.dataset.nav === 'catalog' && p0 === 'item') || (a.dataset.nav === 'scenarios' && (p0 === 'scenario' || p0 === 'answer'))));
     // Entrance motion only when the page changes, not when a filter re-renders the same page.
     main.classList.toggle('enter', path !== lastPath);
+    if (path !== lastPath) reveal(main);
     if (path !== lastPath) window.scrollTo(0, 0);
     lastPath = path;
     hideTip();
