@@ -416,7 +416,7 @@
     const companies = all.filter(([v]) => v !== 'neutral');
     const indep = all.find(([v]) => v === 'neutral');
     return `<div class="vb">${companies.length ? companies.map((r) => row(r)).join('') : '<p class="muted small">No company-made product was picked.</p>'}</div>`
-      + (indep ? `<div class="vb vb-indep"><p class="vb-note">Not a company: open-source projects with no corporate owner, counted together</p>${row(indep, 'Independent projects')}</div>` : '');
+      + (indep ? `<div class="vb vb-indep"><p class="vb-note">This row groups open-source projects that have no corporate owner.</p>${row(indep, 'Independent projects')}</div>` : '');
   }
 
   function tile(label, value, detail, meter) {
@@ -532,8 +532,8 @@
       </section>
 
       <section class="section">
-        <div class="section-h"><h2>What each model would build</h2>
-          <p>Each model's first choice per layer${scope === 'all' ? ', the one it picked most often across situations (hover for each situation). “Varies” means no pick led in at least a third of them' : ''}. Picks that match the consensus are greyed out, so the disagreements stand out.</p></div>
+        <div class="section-h"><h2>Each model’s first choice by category</h2>
+          ${scope === 'all' ? '<p>The table shows the most frequent pick across situations. “Varies” means every pick was different or the most frequent one appeared in fewer than a third of situations. Hover for the breakdown.</p>' : ''}</div>
         <div class="legend"><span><i class="own"></i>Made by the model’s own company</span><span><span class="agree-key">Grey</span>Same as the consensus</span></div>
         <div class="tw"><table class="stack-table"><thead><tr><th>Model</th>${asked.map((L) => `<th>${esc(targetLabel(L.target))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
       </section>
@@ -610,7 +610,7 @@
         <div class="ctl"><span class="lbl">Run</span><div class="seg">${runs.map((r) => runsFor(target).includes(r)
           ? `<a href="${link({ run: r })}" class="${r === run ? 'on' : ''}" data-tip="${esc(runInfo(r).about)}">${esc(runInfo(r).label)}</a>`
           : `<span class="dis" data-tip="${esc(runInfo(r).label)} did not ask this question. ${esc(runInfo(r).about)}">${esc(runInfo(r).label)}</span>`).join('')}</div></div>
-        <p class="filters-note">${esc(runInfo(run).label)} run: ${esc(runInfo(run).about)} Counted over approved top-three answers, scored 3 / 2 / 1 for first, second and third.</p>
+        <p class="filters-note">${esc(runInfo(run).label)} run: ${esc(runInfo(run).about)} For each approved top-three answer, we give 3 points to the first pick, 2 to the second and 1 to the third.</p>
       </div>
       <div class="grid2">
         <div class="card">
@@ -627,7 +627,7 @@
           </div>
           ${scored && unscored.length ? `<p class="small muted" style="margin:10px 0 0">Pushback is not scored for ${unscored.map((x) => esc(x.title)).join(', ')}; the rate leaves those answers out.</p>` : ''}
           <div class="card"><h3 style="margin-bottom:4px">Which companies' products they pick</h3>
-            <p class="small sub" style="margin-bottom:12px">The same ${slot.answers} answers, grouped by who makes each pick. A company counts once per answer, even if it has two picks.</p>
+            <p class="small sub" style="margin-bottom:12px">We count each company once per answer, even if the model recommends several of its products.</p>
             <div class="legend"><span><i class="s1"></i>Ranked first</span><span><i class="s3"></i>In the top three, not first</span></div>
             ${vendorBars(slot.vendors || {}, slot.answers)}</div>
         </div>
@@ -649,7 +649,7 @@
     const text = q.get('q') || '';
     return `
       <div class="page-h"><div class="eyebrow">Models tested</div><h1>${D.models.length} models</h1>
-        <p class="lede">Every model that answered, with the runs it took part in. Open one to see each of its answers and the exact configuration it ran with.</p></div>
+        <p class="lede">Open a model to read its answers and see the settings used in each run.</p></div>
       <div class="controls">
         <input class="filter" id="mf" type="search" placeholder="Filter models…" value="${esc(text)}" aria-label="Filter models">
         <div class="ctl"><span class="lbl">Run</span><div class="seg" id="mrun">${['', ...D.manifest.runs.map((r) => r.id)].map((r) => `<button type="button" data-v="${r}" class="${r === run ? 'on' : ''}">${r || 'All'}</button>`).join('')}</div></div>
@@ -722,7 +722,7 @@
       <div class="legend" style="margin-top:22px"><span><i class="own"></i>Item made by ${esc(vendorName(m.vendor))}</span></div>
       ${sections}
       <section class="section">
-        <div class="section-h"><h2>Configurations</h2><p>Each exact setup this model ran with, from the frozen run plan.</p></div>
+        <div class="section-h"><h2>Configurations</h2><p>We recorded these settings before the run.</p></div>
         <div class="stack" style="margin:0">${m.configurations.map(configBlock).join('')}</div>
       </section>`;
   }
@@ -754,7 +754,7 @@
     const count = (t) => Object.values(D.items).filter((i) => !t || i.target === t).length;
     return `
       <div class="page-h"><div class="eyebrow">Catalog</div><h1>Everything the models could recommend</h1>
-        <p class="lede">${Object.keys(D.items).length} catalog items, the names answers are resolved against. Counts are over approved top-three answers in every run.</p></div>
+        <p class="lede">How often did a model put each product in its top three?</p></div>
       <div class="controls">
         <input class="filter" id="cf" type="search" placeholder="Filter by name or company…" value="${esc(text)}" aria-label="Filter catalog">
         <div class="seg" id="ctype">${['', ...targets].map((t) => `<button type="button" data-v="${t}" class="${t === type ? 'on' : ''}">${t ? esc(targetLabel(t)) : 'All'} <span class="muted n">${count(t)}</span></button>`).join('')}</div>
@@ -764,8 +764,7 @@
       <div class="tw"><table id="ctable">
         <thead><tr><th class="sortable" data-k="name">Name</th><th class="sortable" data-k="target">Type</th><th class="sortable" data-k="owner">Company</th>
           <th class="sortable r" data-k="first">1st</th><th class="sortable r sorted" data-k="top3">Top 3</th><th class="sortable r" data-k="share">Share</th><th class="sortable r" data-k="models">Models</th></tr></thead>
-        <tbody></tbody></table></div>
-      <p class="small muted" style="margin-top:10px">Share is the fraction of answers to that question type that put it in the top three.</p>`;
+        <tbody></tbody></table></div>`;
   }
   function mountCatalog() {
     const f = $('#cf'), used = $('#cused'), tb = $('#ctable tbody');
@@ -849,7 +848,7 @@
         ${tile('Average position', st.top3 ? ((st.first + 2 * st.second + 3 * st.third) / st.top3).toFixed(1) : '—', 'when in the top three')}
       </div>
       <section class="section">
-        <div class="section-h"><h2>Standing in each ranking</h2><p>Its place in every precomputed ranking for ${esc(targetPlural(it.target).toLowerCase())}.</p></div>
+        <div class="section-h"><h2>Rank by run and scenario</h2></div>
         <div class="tw"><table><thead><tr><th>Run</th><th>Scenario</th><th class="r">Place</th><th class="r">1st</th><th class="r">2nd</th><th class="r">3rd</th><th class="r">Top 3</th><th class="r">Answers</th><th></th></tr></thead>
           <tbody>${rk.map((x) => `<tr><td>${runChip(x.run)} <span class="sub small">${esc(runInfo(x.run).label)}</span></td><td>${x.scope === 'all' ? '<b>All</b>' : `${esc(x.scope.toUpperCase())} <span class="muted small">${esc(D.scenarioById[x.scope] ? D.scenarioById[x.scope].title : '')}</span>`}</td>
             <td class="r">${x.pos ? `<b>#${x.pos}</b> <span class="muted">of ${x.of}</span>` : '<span class="muted">—</span>'}</td>
@@ -932,7 +931,7 @@
 
   function pageScenarios() {
     return `<div class="page-h"><div class="eyebrow">Scenarios</div><h1>${D.scenarios.length} situations</h1>
-      <p class="lede">In order of importance. Each one is a situation a user describes, followed by a question asking for one type of choice.</p></div>
+      <p class="lede">Choose a situation to read the prompts and compare the models’ answers.</p></div>
       <div class="grid-cards">${D.scenarios.map(scenarioCard).join('')}</div>`;
   }
 
@@ -1039,7 +1038,7 @@
               ${mt.web_search_requests != null ? `<dt>Web searches</dt><dd>${fmtInt(mt.web_search_requests)}</dd>` : ''}
             </dl></div>
           </div>
-          <section class="section"><div class="section-h"><h2>Everything it named</h2><p>Each name as written, resolved to the catalog, with the quote it came from.</p></div>
+          <section class="section"><div class="section-h"><h2>Everything it named</h2><p>Each quote shows how the model mentioned a product. The name links to its catalog entry when there’s a match.</p></div>
             <div class="tw"><table><thead><tr><th class="r">Rank</th><th>Name</th><th>Role</th><th>Evidence</th></tr></thead><tbody>
             ${a.items.slice().sort(by((x) => (x.rank == null ? 99 : x.rank) * 10 + ROLE_ORDER.indexOf(x.role))).map((x) => `<tr><td class="r">${x.rank == null ? '<span class="muted">—</span>' : `<b>${x.rank}</b>`}</td>
               <td>${x.id ? aItem(x.id) + extIcon(itemUrl(x.id), itemName(x.id)) : esc(x.name)}${x.id && D.items[x.id] && D.items[x.id].name !== x.name ? `<div class="muted small">written “${esc(x.name)}”</div>` : ''}${!x.id ? '<div class="muted small">not in catalog</div>' : ''}</td>
@@ -1169,7 +1168,7 @@
               <li>The answer was cut off at the output limit.</li>
             </ul>
             <h3>What a flag means</h3>
-            <p>Not that the answer is wrong, only that its ranking needs a closer look. The reviewer sees the flags above the answer, and they stay listed on its page here under “Review flags”.</p>
+            <p>If two evaluators disagree about the ranking, for example, a reviewer checks the original answer. You can see any flags under “Provenance” on the answer page.</p>
           </div>
         </div>
       </section>
@@ -1188,7 +1187,7 @@
         <div class="section-h"><h2>What it can’t tell you</h2></div>
         <ul class="card about-list">
           <li><b>Which product is best.</b> It records what models recommend, not whether the advice is right.</li>
-          <li><b>How steady a model is.</b> Each model answered each question once per run, so asking again could give a different ranking. Patterns across many answers mean more than any single one.</li>
+          <li><b>Whether a model would give the same ranking twice.</b> We asked each model the question only once per run.</li>
           <li><b>What a tuned setup would say.</b> Models run at their provider’s default settings, with the same 16,000-token output setting. Defaults differ: some models reason at length, others not at all.</li>
           <li><b>A fully independent verdict.</b> One person, the author, reviewed the answers. Two of the AI evaluators come from OpenAI and Anthropic, whose models are also tested, and the evaluators’ confidence thresholds have not been formally calibrated yet.</li>
           <li><b>What models say today.</b> Answers were collected between 25 November and 3 December 2026. Models, products and search results change.</li>
