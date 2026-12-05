@@ -119,9 +119,7 @@ button { font: inherit; color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 9px; color: var(--text); font-weight: 650; white-space: nowrap; }
 .brand:hover { text-decoration: none; }
-.brand svg { width: 24px; height: 24px; flex: none; }
-.brand svg rect:first-child { fill: var(--accent); }
-.brand svg rect:not(:first-child) { fill: var(--surface); }
+.brand svg { width: 32px; height: 32px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; }
 .nav { display: flex; gap: 2px; }
 .nav a { color: var(--text-2); padding: 6px 10px; border-radius: 7px; font-size: 14px; }
 .nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
