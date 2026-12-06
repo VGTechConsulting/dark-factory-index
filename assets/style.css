@@ -312,13 +312,14 @@ a.chip:hover { text-decoration: none; border-color: var(--line-2); color: var(--
 /* ---------- ranking list (bars) ---------- */
 .rl { display: grid; grid-template-columns: 28px minmax(140px, 1.1fr) minmax(120px, 2fr) 58px 48px; align-items: center; column-gap: 14px; }
 .rl.compact { grid-template-columns: 22px minmax(0, 1fr) minmax(70px, 1fr) 40px; column-gap: 10px; }
-.rl-head { display: contents; }
-.rl-head > div { font-size: 11.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
-.rl-row { display: contents; }
-.rl-row > div { padding: 7px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
-.rl-row:last-child > div { border-bottom: none; }
-.rl-row:hover > div { background: var(--surface-2); }
-.rl-row > div:first-child { border-radius: 0; }
+.rl-head, .rl-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+/* Each row spans the list's columns as one box (subgrid), so its rule and hover fill run across the column gaps. */
+.rl-head { border-bottom: 1px solid var(--rule); }
+.rl-head > div { font-size: 11.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; padding-bottom: 8px; }
+.rl-row { border-bottom: 1px solid var(--rule); }
+.rl-row > div { padding: 7px 0; min-width: 0; }
+.rl-row:last-child { border-bottom: none; }
+.rl-row:hover { background: var(--surface-2); }
 .rl-n { color: var(--text-3); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .rl-name { line-height: 1.3; }
 .rl-name a { color: var(--text); font-weight: 500; }
@@ -776,7 +777,7 @@ a.layer:hover, .finding:hover, .ex:hover, .mcard:hover, .scard:hover, .qtab:hove
 /* tables and bars */
 th { background: var(--bg); color: var(--text-2); border-bottom: 1px dashed var(--line); }
 .mx2 th:first-child { background: var(--bg); }
-.rl-head > div { border-bottom: 1px dashed var(--line); }
+.rl-head { border-bottom: 1px dashed var(--line); }
 .meter, .bar-track, .bar i:last-child { border-radius: 0; }
 .picks li:first-child .p { background: var(--text); color: var(--bg); }
 .empty-state { border-style: dashed; border-color: var(--line); }
@@ -872,7 +873,7 @@ th { padding-top: 14px; padding-bottom: 14px; }
 }
 
 /* ---- motion: quiet, quick, and off entirely for visitors who ask for less ---- */
-a, button, .chip, .peer, .rl-row > div, tbody td, .search input, .filter { transition: color .18s ease, background-color .18s ease, border-color .18s ease, opacity .18s ease; }
+a, button, .chip, .peer, .rl-row, tbody td, .search input, .filter { transition: color .18s ease, background-color .18s ease, border-color .18s ease, opacity .18s ease; }
 .top { transition: box-shadow .25s ease, border-color .25s ease; }
 .top[data-scrolled="true"] { border-bottom-style: solid; border-bottom-color: var(--rule); box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
 .ex b { display: inline-block; transition: transform .25s cubic-bezier(.2, .7, .2, 1); }
