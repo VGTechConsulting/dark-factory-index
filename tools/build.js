@@ -64,7 +64,7 @@ const DEFAULT_DESC = /<meta name="description" content="[^"]*">/;
 const footer = app.footerHtml();
 
 function render(urlPath, pg) {
-  const title = (pg.title ? pg.title + ' · ' : '') + app.SITE;
+  const title = app.docTitle(pg.title);
   const canonical = ORIGIN + (pg.canonical || urlPath);
   let html = shell;
   html = replaceOnce(html, `<title>${app.SITE}</title>`, `<title>${esc(title)}</title>`);

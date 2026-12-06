@@ -1138,7 +1138,7 @@
     }
     const shown = $('[data-rid]', box);
     if (!shown) return;
-    document.title = shown.dataset.title + ' · ' + SITE;
+    document.title = docTitle(shown.dataset.title);
     if (shown.dataset.rid !== rid) history.replaceState(null, '', href.answer(run, question, shown.dataset.rid));
   }
   function otherRuns(question, run, model) {
@@ -1314,6 +1314,14 @@
   // resolve() maps a path to a page without touching the DOM, so tools/build.js can render the same pages to HTML.
   // `mount` runs after the HTML is in place; `status: 404` keeps a page out of the build and the index.
   const SITE = 'Dark Factory Index';
+  // Titles lead with what people search for; the site name follows unless the title already carries it.
+  const docTitle = (t) => (!t ? SITE : t.includes(SITE) ? t : `${t} · ${SITE}`);
+  const RANKING_TITLE = {
+    framework: 'Agent frameworks AI models recommend, ranked',
+    model: 'LLMs AI models recommend for agents, ranked',
+    provider: 'Model providers AI models recommend, ranked',
+    infrastructure: 'Cloud platforms AI models recommend, ranked',
+  };
   const DESCRIPTION = 'What AI models recommend when you ask them how to build an agent: providers, models, frameworks and cloud platforms, searchable by model and item.';
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
   // Search engines index the pages a reader would land on: the overview, the rankings, the scenarios, about and the
@@ -1327,26 +1335,26 @@
     const missing = (kind, id) => page(notFound(kind, id), { title: 'Not found', status: 404 });
     const nModels = D.models.length;
     switch (p0) {
-      case undefined: return page(pageOverview(q));
+      case undefined: return page(pageOverview(q), { title: `${SITE}: the agent stack AI models recommend` });
       case 'rankings': {
         // /rankings/ shows the first layer; its canonical URL is that layer's own page.
         const target = p1 ? slugLayer(p1) : rankingLayers()[0];
         if (!target || parts.length > 2 || !rankingLayers().includes(target)) return missing('ranking', p1);
         const slot = D.rankings[defaultRun(rankingRuns(target))][target].all;
         return page(pageRankings(target, q), {
-          title: `${targetLabel(target)} rankings`, canonical: href.rankings({ target }),
+          title: RANKING_TITLE[target] || `${targetPlural(target)} AI models recommend, ranked`, canonical: href.rankings({ target }),
           description: `The ${lower(targetPlural(target))} ${nModels} AI models recommend for building an agent, ranked from ${slot.answers} answers across ${D.scenarios.length} situations, with which companies’ products they pick and how often they pick their own.`,
         });
       }
       case 'models': {
-        if (!p1) return page(pageModels(q), { mount: mountModels, title: 'Models tested', description: `The ${nModels} AI models asked to choose an agent stack: their answers, how often they rank their own company first, and the settings used.` });
+        if (!p1) return page(pageModels(q), { mount: mountModels, title: `${nModels} AI models tested on the agent stack they would pick`, description: `The ${nModels} AI models asked to choose an agent stack: their answers, how often they rank their own company first, and the settings used.` });
         const m = D.modelById[p1];
         if (!m || p2) return missing('model', p1);
         const st = D.modelStats[p1] || { done: 0 };
         return page(pageModel(p1), { title: m.name, description: `What ${m.name} by ${vendorName(m.vendor)} recommends when asked to pick the framework, model, provider and cloud for an AI agent: ${st.done} answers across ${D.scenarios.length} situations, with its rankings and settings.` });
       }
       case 'catalog': {
-        if (!p1) return page(pageCatalog(q), { mount: mountCatalog, title: 'Catalog', description: `${Object.keys(D.items).length} agent frameworks, models, model providers and cloud platforms that AI models could recommend, and how often each lands in their top three.` });
+        if (!p1) return page(pageCatalog(q), { mount: mountCatalog, title: 'Catalog of agent frameworks, LLMs, providers and clouds', description: `${Object.keys(D.items).length} agent frameworks, models, model providers and cloud platforms that AI models could recommend, and how often each lands in their top three.` });
         const it = D.items[p1];
         if (!it || p2) return missing('catalog item', p1);
         const st = D.itemStats[p1] || { first: 0, top3: 0 };
@@ -1362,12 +1370,12 @@
         return page(pageVendor(p1), { title: vendorName(p1), description: `How often AI models recommend products from ${vendorName(p1)}, per question and run${ve.models.length ? `, and how its ${ve.models.length} tested model${ve.models.length === 1 ? '' : 's'} answered` : ''}.` });
       }
       case 'scenarios': {
-        if (!p1) return page(pageScenarios(), { title: 'Scenarios', description: `The ${D.scenarios.length} situations ${nModels} AI models were asked to choose an agent stack for, with their full prompts.` });
+        if (!p1) return page(pageScenarios(), { title: `${D.scenarios.length} scenarios: the agent stack AI models recommend for each`, description: `The ${D.scenarios.length} situations ${nModels} AI models were asked to choose an agent stack for, with their full prompts.` });
         const sc = D.scenarioById[p1];
         if (!sc || p2) return missing('scenario', p1);
-        return page(pageScenario(p1, q), { title: sc.title, description: `${sc.title}: what ${nModels} AI models recommend for this situation. ${sc.tests}` });
+        return page(pageScenario(p1, q), { title: `${sc.title}: what AI models recommend`, description: `${sc.title}: what ${nModels} AI models recommend for this situation. ${sc.tests}` });
       }
-      case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'About', description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
+      case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'How we measure what AI models recommend', description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
       case 'answers': {
         const arr = D.runById[p1] && D.questionById[p2] ? answersNow(p1, p2) : [];
         if (!D.runById[p1] || !D.questionById[p2] || parts.length > 4 || (arr && p3 && !arr.some((x) => x.response_id === p3))) return missing('answer', parts.slice(1).join('/'));
@@ -1420,7 +1428,7 @@
     if (!prerendered) main.innerHTML = pg.html;
     $$('[data-search]', main).forEach(attachSearch);
     if (pg.mount) pg.mount();
-    if (!prerendered) document.title = (pg.title ? pg.title + ' · ' : '') + SITE;
+    if (!prerendered) document.title = docTitle(pg.title);
     $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === pg.nav));
     // Entrance motion only when the page changes, not when a filter re-renders the same page, and not over
     // HTML the reader is already looking at.
@@ -1523,7 +1531,7 @@
         index();
         Object.entries(answers || {}).forEach(([path, arr]) => answerData.set(path, arr));
       },
-      resolve, sitePaths, footerHtml, SITE,
+      resolve, sitePaths, footerHtml, docTitle, SITE,
     };
     return;
   }
