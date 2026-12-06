@@ -246,12 +246,14 @@ a.layer:hover { text-decoration: none; border-color: var(--line-2); box-shadow: 
 
 .stack-table td { white-space: nowrap; }
 .stack-table td a { color: inherit; }
-.stack-table td.differs { color: var(--text); font-weight: 600; }
+/* The cells that carry the news are the ones that differ from the consensus: they get a fill, which reads as a
+   category in black and white where two shades of grey text did not. Agreeing cells recede. */
+.stack-table td.differs, .stack-table tbody tr:hover td.differs { color: var(--text); font-weight: 600; background: var(--surface-3); }
 .stack-table td.agree { color: var(--text-3); }
+.stack-table td.mixed { color: var(--text-2); }
 .stack-table .varies { color: var(--text-2); font-weight: 500; font-style: italic; border-bottom: 1px dotted var(--line-2); cursor: help; }
-.agree-key { color: var(--text-3); font-weight: 600; }
 .stack-table td .own-dot { display: inline-block; width: 7px; height: 7px; border-radius: 0; background: var(--own); margin-left: 6px; vertical-align: middle; }
-.legend i.differs-key { background: var(--own-wash); border: 1px solid var(--line-2); }
+.legend i.differs-key { background: var(--surface-3); width: 22px; }
 
 .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
 .finding { display: flex; gap: 18px; align-items: center; color: var(--text); }

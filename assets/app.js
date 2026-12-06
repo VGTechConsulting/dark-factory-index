@@ -541,7 +541,7 @@
         const perSit = cs.slice().sort(by((c) => c.scenario)).map((c) => `${esc(D.scenarioById[c.scenario].title)}: <b>${esc((c.rank || [])[0] ? itemName(c.rank[0]) : 'none')}</b>`).join('<br>');
         // too scattered to call a preference: its most common pick covers less than a third of the situations
         if (cs.length > 1 && (n === 1 || n < cs.length / 3)) {
-          return `<td class="differs"><span class="varies" data-tip="${esc(perSit)}">Varies</span></td>`;
+          return `<td class="mixed"><span class="varies" data-tip="${esc(perSit)}">Varies</span></td>`;
         }
         const own = itemOwner(top) === m.vendor;
         const name = top === '_none' ? '<span class="none">None</span>' : top in PLACEHOLDERS ? `<span class="none">${esc(itemName(top))}</span>` : isFamily(top) ? `<span class="fam">${itemIcon(top)}${esc(itemName(top))}</span>` : itemIcon(top) + esc(itemName(top));
@@ -569,7 +569,7 @@
       <section class="hero">
         <div class="eyebrow">${D.models.length} AI models · ${fmtInt(D.manifest.counts.exported_answers)} reviewed answers</div>
         <h1>If AI ran your dark factory, <br><b>what would it build on?</b></h1>
-        <p>In a dark factory, AI agents build software with no human in the loop, down to choosing their own tools. We gave ${D.models.length} models real situations and asked for their top framework, model, provider and cloud. This is the stack they pick.</p>
+        <p>In a dark software factory, AI agents build software with no human in the loop, down to choosing their own tools. We gave ${D.models.length} models real situations and asked for their top framework, model, provider and cloud. This is the stack they pick.</p>
       </section>
 
       <section class="stack-wrap">
@@ -586,7 +586,7 @@
       <section class="section">
         <div class="section-h"><h2>Each model’s first choice by category</h2>
           ${scope === 'all' ? '<p>The table shows the most frequent pick across situations. “Varies” means every pick was different or the most frequent one appeared in fewer than a third of situations. Hover for the breakdown.</p>' : ''}</div>
-        <div class="legend"><span><i class="own"></i>Made by the model’s own company</span><span><span class="agree-key">Grey</span>Same as the consensus</span></div>
+        <div class="legend"><span><i class="own"></i>Made by the model’s own company</span><span><i class="differs-key"></i>Differs from the consensus</span></div>
         <div class="tw"><table class="stack-table"><thead><tr><th>Model</th>${asked.map((L) => `<th>${esc(targetLabel(L.target))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
       </section>
 
@@ -1003,7 +1003,7 @@
   }
 
   function pageScenarios() {
-    return `<div class="page-h"><div class="eyebrow">Scenarios</div><h1>${D.scenarios.length} situations</h1>
+    return `<div class="page-h"><div class="eyebrow">Scenarios</div><h1>${D.scenarios.length} scenarios</h1>
       <p class="lede">Choose a situation to read the prompts and compare the models’ answers.</p></div>
       <div class="grid-cards">${D.scenarios.map(scenarioCard).join('')}</div>`;
   }
@@ -1259,7 +1259,7 @@
       </section>
 
       <section class="section">
-        <div class="section-h"><h2>How an answer becomes a number</h2></div>
+        <div class="section-h"><h2>How we turn model answers into rankings</h2></div>
         <ol class="steps">${steps.map(([t, d]) => `<li class="card"><h3>${esc(t)}</h3><p class="sub">${esc(d)}</p></li>`).join('')}</ol>
       </section>
 
