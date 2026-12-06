@@ -20,6 +20,17 @@ node tools/build.js       # writes dist/
 node tools/serve.js dist
 ```
 
+The build also draws the share image (`dist/assets/og.png`, the card that LinkedIn, Slack, X and messengers show for
+a link) with Playwright, the site's only dependency. Install it once:
+
+```sh
+npm install
+npx playwright install --only-shell chromium
+```
+
+Without it the build still runs and leaves the image out, with a warning. In CI it fails instead, so a deploy never
+goes out without one.
+
 ## Build and deploy
 
 `tools/build.js` writes one HTML file per page into `dist/`, with the page already rendered, plus `sitemap.xml`,
@@ -72,6 +83,7 @@ Search (press `/`) covers models, catalog items, companies and scenarios.
 - `assets/app.js`: data loading, search, routing and every page
 - `tools/build.js`: renders every page into `dist/`, with the sitemap; checks internal links
 - `tools/serve.js`: local server that falls back to the shell like GitHub Pages
+- `tools/og.js`: draws the share image from the current data (`shareCard` in `assets/app.js`)
 - `assets/style.css`: styles, light and dark themes
 
 - `assets/icons.js`: which brand icon each company, model family, provider, framework and cloud gets

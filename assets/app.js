@@ -1463,6 +1463,23 @@
     };
   }
 
+  // What the share image shows (tools/og.js draws it): the overview's headline and the stack the models pick, for the
+  // default run across all situations.
+  function shareCard(origin) {
+    const R = D.rankings[defaultRun(rankingRuns())];
+    const layers = LAYERS.filter((L) => R[L.target] && R[L.target].all).map((L) => {
+      const top = stackPicks(R[L.target].all)[0];
+      return { label: targetLabel(L.target), name: top ? itemName(top.id) : 'No pick', icon: top ? itemIconKey(top.id) : null, initials: top ? initials(itemName(top.id)) : '' };
+    });
+    return {
+      eyebrow: `${D.models.length} AI models · ${fmtInt(D.manifest.counts.exported_answers)} reviewed answers`,
+      headline: ['If AI ran your dark factory,', 'what would it build on?'],
+      layers,
+      domain: origin.replace(/^https?:\/\//, ''),
+      alt: `${SITE}: the agent stack ${D.models.length} AI models pick. ${layers.map((l) => `${l.label}: ${l.name}`).join('. ')}.`,
+    };
+  }
+
   // Everything the build writes as HTML. Answers need their files handed to setData first.
   function sitePaths() {
     const answers = [];
@@ -1601,7 +1618,7 @@
         index();
         Object.entries(answers || {}).forEach(([path, arr]) => answerData.set(path, arr));
       },
-      resolve, sitePaths, footerHtml, docTitle, datasetLD, SITE,
+      resolve, sitePaths, footerHtml, docTitle, datasetLD, shareCard, SITE,
     };
     return;
   }

@@ -6,12 +6,15 @@
    Usage: node tools/build.js [out-dir]     (default: dist)
 
    The pages come from assets/app.js itself: it is run here in a sandbox with no document, where it hands back its
-   router instead of booting. Nothing is rendered twice in two ways. No dependencies beyond Node 18+. */
+   router instead of booting. Nothing is rendered twice in two ways. Node 18+; Playwright only for the share image
+   (tools/og.js). Without it a local build skips the image with a warning; under CI it fails instead. */
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { renderShareImage, WIDTH, HEIGHT } = require('./og');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(ROOT, process.argv[2] || 'dist');
@@ -56,6 +59,22 @@ for (const f of COPY) {
   if (fs.existsSync(src)) fs.cpSync(src, path.join(OUT, f), { recursive: true });
 }
 
+// ---------- share image ----------
+// The URL carries the image's hash: apps cache a preview by URL, so new data gets a new picture.
+let share = null;
+async function buildShareImage() {
+  const card = app.shareCard(ORIGIN);
+  const file = path.join(OUT, 'assets', 'og.png');
+  if (await renderShareImage(card, { iconDir: path.join(ROOT, 'assets', 'icons'), outFile: file })) {
+    const v = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 12);
+    share = { url: `${ORIGIN}/assets/og.png?v=${v}`, alt: card.alt };
+  } else if (process.env.CI) {
+    throw new Error('Playwright is not installed, so the share image cannot be drawn: run npm ci, then npx playwright install --only-shell chromium');
+  } else {
+    console.warn('warning: no share image, because Playwright is not installed (npm install, then npx playwright install --only-shell chromium)');
+  }
+}
+
 // ---------- pages ----------
 const shell = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const EMPTY_MAIN = '<main id="main" tabindex="-1">\n  <div class="loading">Loading data…</div>\n</main>';
@@ -92,7 +111,14 @@ function render(urlPath, pg) {
     `<meta property="og:title" content="${esc(pg.title || app.SITE)}">`,
     `<meta property="og:description" content="${esc(pg.description)}">`,
     `<meta property="og:url" content="${esc(canonical)}">`,
-    `<meta name="twitter:card" content="summary">`,
+    ...(share ? [
+      `<meta property="og:image" content="${esc(share.url)}">`,
+      `<meta property="og:image:type" content="image/png">`,
+      `<meta property="og:image:width" content="${WIDTH}">`,
+      `<meta property="og:image:height" content="${HEIGHT}">`,
+      `<meta property="og:image:alt" content="${esc(share.alt)}">`,
+      `<meta name="twitter:card" content="summary_large_image">`,
+    ] : [`<meta name="twitter:card" content="summary">`]),
   ].join('\n'));
   html = replaceOnce(html, EMPTY_MAIN, `<main id="main" tabindex="-1" data-prerendered>${pg.html}</main>`);
   html = replaceOnce(html, EMPTY_FOOT, `<div class="foot-in" id="foot">${footer}</div>`);
@@ -109,56 +135,62 @@ function write(urlPath, html) {
   fs.writeFileSync(file, html);
 }
 
-const paths = app.sitePaths();
-const built = new Set();
-const pages = [];
-for (const p of paths) {
-  if (built.has(p)) throw new Error(`duplicate page ${p}`);
-  const pg = app.resolve(p, new URLSearchParams());
-  if (pg.status === 404) throw new Error(`page in sitePaths() does not resolve: ${p}`);
-  const html = render(p, pg);
-  // Anything still marked as loading would reach search engines as a placeholder.
-  if (/class="loading"/.test(html)) throw new Error(`page still has a loading placeholder: ${p}`);
-  write(p, html);
-  built.add(p);
-  pages.push({ path: p, pg, html });
-}
+async function main() {
+  await buildShareImage();
 
-// Paths with no file get the plain shell, served with status 404; the router shows Not found.
-const notFound = replaceOnce(shell, '<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"');
-fs.writeFileSync(path.join(OUT, '404.html'), notFound);
-
-checkDataset(app.datasetLD(ORIGIN));
-
-// ---------- sitemap and robots ----------
-const lastmod = (manifest.generated_at || '').slice(0, 10);
-const indexed = pages.filter(({ path: p, pg }) => !pg.noindex && (!pg.canonical || pg.canonical === p));
-for (const { path: p, pg } of indexed) {
-  if (pg.description.length > 160) console.warn(`warning: ${p} has a ${pg.description.length}-character description; search results cut it at about 155`);
-}
-fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-  + indexed.map(({ path: p }) => `  <url><loc>${esc(ORIGIN + p)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`).join('\n')
-  + '\n</urlset>\n');
-fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
-
-// ---------- check every internal link ----------
-// A link must land on a built page or on a file that was copied.
-const broken = new Map();
-for (const { path: from, html } of pages) {
-  if (/href="#\//.test(html)) broken.set(from + ' → #/…', 1);
-  for (const m of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
-    const raw = m[1].replace(/&amp;/g, '&');
-    if (raw.startsWith('//')) continue;
-    const u = new URL(raw, ORIGIN);
-    if (built.has(u.pathname)) continue;
-    if (fs.existsSync(path.join(OUT, decodeURIComponent(u.pathname)))) continue;
-    broken.set(`${from} → ${raw}`, 1);
+  const paths = app.sitePaths();
+  const built = new Set();
+  const pages = [];
+  for (const p of paths) {
+    if (built.has(p)) throw new Error(`duplicate page ${p}`);
+    const pg = app.resolve(p, new URLSearchParams());
+    if (pg.status === 404) throw new Error(`page in sitePaths() does not resolve: ${p}`);
+    const html = render(p, pg);
+    // Anything still marked as loading would reach search engines as a placeholder.
+    if (/class="loading"/.test(html)) throw new Error(`page still has a loading placeholder: ${p}`);
+    write(p, html);
+    built.add(p);
+    pages.push({ path: p, pg, html });
   }
-}
-if (broken.size) {
-  console.error(`${broken.size} broken internal link(s):\n` + [...broken.keys()].slice(0, 30).join('\n'));
-  process.exit(1);
+
+  // Paths with no file get the plain shell, served with status 404; the router shows Not found.
+  const notFound = replaceOnce(shell, '<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"');
+  fs.writeFileSync(path.join(OUT, '404.html'), notFound);
+
+  checkDataset(app.datasetLD(ORIGIN));
+
+  // ---------- sitemap and robots ----------
+  const lastmod = (manifest.generated_at || '').slice(0, 10);
+  const indexed = pages.filter(({ path: p, pg }) => !pg.noindex && (!pg.canonical || pg.canonical === p));
+  for (const { path: p, pg } of indexed) {
+    if (pg.description.length > 160) console.warn(`warning: ${p} has a ${pg.description.length}-character description; search results cut it at about 155`);
+  }
+  fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + indexed.map(({ path: p }) => `  <url><loc>${esc(ORIGIN + p)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`).join('\n')
+    + '\n</urlset>\n');
+  fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+
+  // ---------- check every internal link ----------
+  // A link must land on a built page or on a file that was copied.
+  const broken = new Map();
+  for (const { path: from, html } of pages) {
+    if (/href="#\//.test(html)) broken.set(from + ' → #/…', 1);
+    for (const m of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+      const raw = m[1].replace(/&amp;/g, '&');
+      if (raw.startsWith('//')) continue;
+      const u = new URL(raw, ORIGIN);
+      if (built.has(u.pathname)) continue;
+      if (fs.existsSync(path.join(OUT, decodeURIComponent(u.pathname)))) continue;
+      broken.set(`${from} → ${raw}`, 1);
+    }
+  }
+  if (broken.size) {
+    console.error(`${broken.size} broken internal link(s):\n` + [...broken.keys()].slice(0, 30).join('\n'));
+    process.exit(1);
+  }
+
+  const hidden = pages.length - indexed.length;
+  console.log(`Built ${pages.length} pages (${hidden} kept out of search), 404.html, sitemap.xml (${indexed.length} URLs), robots.txt${share ? ' and the share image' : ''} into ${path.relative(ROOT, OUT) || '.'}/`);
 }
 
-const hidden = pages.length - indexed.length;
-console.log(`Built ${pages.length} pages (${hidden} kept out of search), 404.html, sitemap.xml (${indexed.length} URLs) and robots.txt into ${path.relative(ROOT, OUT) || '.'}/`);
+main().catch((e) => { console.error(e); process.exit(1); });
