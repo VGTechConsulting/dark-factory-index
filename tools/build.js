@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Build the published site into dist/: one HTML file per page, with the page already rendered, so search engines
    and link previews see the content without running JavaScript. The browser then runs the same app.js over it.
+   Answer pages are built too, so every link to one works, but they carry noindex and stay out of the sitemap.
 
    Usage: node tools/build.js [out-dir]     (default: dist)
 
@@ -36,6 +37,9 @@ if (!app) throw new Error('assets/app.js did not expose DFI');
 const manifest = readJSON('manifest.json');
 const data = { manifest };
 for (const n of ['grid', 'scenarios', 'models', 'catalog', 'rankings']) data[n] = readJSON(n + '.json');
+// Every answer file, so answer pages and the quotes on item pages render here rather than load in the browser.
+data.answers = {};
+for (const f of Object.keys(manifest.files)) if (f.startsWith('answers/')) data.answers[f] = readJSON(f);
 app.setData(data);
 
 const cname = fs.existsSync(path.join(ROOT, 'CNAME')) ? fs.readFileSync(path.join(ROOT, 'CNAME'), 'utf8').trim() : '';
@@ -67,6 +71,7 @@ function render(urlPath, pg) {
   if (!DEFAULT_DESC.test(html)) throw new Error('index.html: no meta description');
   html = html.replace(DEFAULT_DESC, () => [
     `<meta name="description" content="${esc(pg.description)}">`,
+    ...(pg.noindex ? ['<meta name="robots" content="noindex">'] : []),
     `<link rel="canonical" href="${esc(canonical)}">`,
     `<meta property="og:type" content="website">`,
     `<meta property="og:site_name" content="${esc(app.SITE)}">`,
@@ -97,26 +102,27 @@ for (const p of paths) {
   const pg = app.resolve(p, new URLSearchParams());
   if (pg.status === 404) throw new Error(`page in sitePaths() does not resolve: ${p}`);
   const html = render(p, pg);
+  // Anything still marked as loading would reach search engines as a placeholder.
+  if (/class="loading"/.test(html)) throw new Error(`page still has a loading placeholder: ${p}`);
   write(p, html);
   built.add(p);
   pages.push({ path: p, pg, html });
 }
 
-// Paths with no file (answers, typos) get the plain shell; the router renders them or says Not found.
-// GitHub Pages serves it with status 404, and noindex keeps answer pages out of search on their own too.
-let notFound = replaceOnce(shell, '<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"');
+// Paths with no file get the plain shell, served with status 404; the router shows Not found.
+const notFound = replaceOnce(shell, '<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"');
 fs.writeFileSync(path.join(OUT, '404.html'), notFound);
 
 // ---------- sitemap and robots ----------
 const lastmod = (manifest.generated_at || '').slice(0, 10);
-const indexed = pages.filter(({ path: p, pg }) => !pg.canonical || pg.canonical === p);
+const indexed = pages.filter(({ path: p, pg }) => !pg.noindex && (!pg.canonical || pg.canonical === p));
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
   + indexed.map(({ path: p }) => `  <url><loc>${esc(ORIGIN + p)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`).join('\n')
   + '\n</urlset>\n');
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 
 // ---------- check every internal link ----------
-// A link must land on a built page, or on a path the router knows (answers), or on a file that was copied.
+// A link must land on a built page or on a file that was copied.
 const broken = new Map();
 for (const { path: from, html } of pages) {
   if (/href="#\//.test(html)) broken.set(from + ' → #/…', 1);
@@ -126,7 +132,6 @@ for (const { path: from, html } of pages) {
     const u = new URL(raw, ORIGIN);
     if (built.has(u.pathname)) continue;
     if (fs.existsSync(path.join(OUT, decodeURIComponent(u.pathname)))) continue;
-    if (u.pathname.startsWith('/answers/') && app.resolve(u.pathname, u.searchParams).status !== 404) continue;
     broken.set(`${from} → ${raw}`, 1);
   }
 }
@@ -135,4 +140,5 @@ if (broken.size) {
   process.exit(1);
 }
 
-console.log(`Built ${pages.length} pages, 404.html, sitemap.xml (${indexed.length} URLs) and robots.txt into ${path.relative(ROOT, OUT) || '.'}/`);
+const hidden = pages.length - indexed.length;
+console.log(`Built ${pages.length} pages (${hidden} kept out of search), 404.html, sitemap.xml (${indexed.length} URLs) and robots.txt into ${path.relative(ROOT, OUT) || '.'}/`);

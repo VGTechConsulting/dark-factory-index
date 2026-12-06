@@ -28,8 +28,14 @@ page carries its own title, description and canonical URL. The pages come from `
 it without a document, where it returns its router instead of booting, so there is one renderer. In the browser,
 the same script takes over the page that is already there.
 
-Answer pages are not built: there are close to a thousand, and their data loads on demand. `404.html` is the page
-shell, so the router renders them in the browser; they are marked `noindex`.
+Answer pages are built as well, so a link to one always opens a real page that reads without JavaScript (the answer
+is plain text there, and becomes Markdown in the browser). They are evidence rather than pages to land on from a
+search, so they carry `noindex` and stay out of the sitemap. Item pages include every quote that names the item.
+
+Only the pages a reader would land on from a search are indexed: the overview, the four rankings, the scenarios,
+about and the section lists (17 URLs). Single models, catalog items, companies and answers are built and linked but
+carry `noindex`. To open one of those kinds to search, take it out of `NOINDEX_DETAIL` in `assets/app.js`.
+`404.html` is the page shell for any other path; the router shows Not found.
 
 The build fails on a page that does not render or an internal link that leads nowhere.
 

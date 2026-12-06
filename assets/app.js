@@ -168,14 +168,25 @@
     index();
   }
 
+  // Answer files load on demand in the browser; the build hands every one in up front (see setData).
+  const answerData = new Map(); // path -> answers, once loaded
+  const answersPath = (run, q) => `answers/${run}/${q}.json`;
   function answersFile(run, q) {
-    const path = `answers/${run}/${q}.json`;
+    const path = answersPath(run, q);
     if (!D.manifest.files[path]) return Promise.resolve([]);
+    if (answerData.has(path)) return Promise.resolve(answerData.get(path));
     if (!answerCache.has(path)) {
-      answerCache.set(path, fetchJSON(path, bustFor(path)).catch((e) => { answerCache.delete(path); throw e; }));
+      answerCache.set(path, fetchJSON(path, bustFor(path))
+        .then((arr) => { answerData.set(path, arr); return arr; })
+        .catch((e) => { answerCache.delete(path); throw e; }));
     }
     return answerCache.get(path);
   }
+  // The answers to one question if they are here already, else null. Pages render from this synchronously.
+  const answersNow = (run, q) => {
+    const path = answersPath(run, q);
+    return !D.manifest.files[path] ? [] : answerData.has(path) ? answerData.get(path) : null;
+  };
 
   function index() {
     D.items = D.catalog.items || {};
@@ -887,20 +898,23 @@
       </section>
       <section class="section" id="evidence">
         <div class="section-h"><h2>What the answers say about it</h2><p>Every time an answer names it, with the verbatim quote, including mentions outside the ranking and advice against it.</p></div>
-        <div class="loading" style="padding:30px 0">Reading answers…</div>
+        ${itemEvidence(id) || '<div class="loading" style="padding:30px 0">Reading answers…</div>'}
       </section>`;
   }
 
-  async function mountItem(id, token) {
-    const it = D.items[id];
-    if (!it) return;
+  // Every answer to a question of the item's type, in either run.
+  const itemAnswerFiles = (it) => {
     const files = [];
     D.scenarios.forEach((s) => s.questions.forEach((qq) => { if (qq.target === it.target) D.manifest.runs.forEach((r) => files.push([r.id, qq.question])); }));
-    const box = $('#evidence');
-    let all;
-    try { all = await Promise.all(files.map(([r, qn]) => answersFile(r, qn).then((arr) => arr.map((a) => ({ a, run: r, question: qn }))))); }
-    catch (e) { if (token === routeToken) box.querySelector('.loading').outerHTML = `<div class="note">Could not load answers: ${esc(e.message)}</div>`; return; }
-    if (token !== routeToken) return;
+    return files;
+  };
+  // What the answers say about an item, or null while its answer files are still loading.
+  function itemEvidence(id) {
+    const it = D.items[id];
+    const files = itemAnswerFiles(it);
+    const loaded = files.map(([r, qn]) => answersNow(r, qn));
+    if (loaded.some((x) => x == null)) return null;
+    const all = loaded.map((arr, k) => arr.map((a) => ({ a, run: files[k][0], question: files[k][1] })));
     const hits = [];
     all.flat().forEach(({ a, run, question }) => {
       const mine = a.items.filter((x) => x.id === id);
@@ -911,24 +925,33 @@
     });
     const groups = {};
     hits.forEach((h) => (groups[h.item.role] = groups[h.item.role] || []).push(h));
-    if (!hits.length) { box.querySelector('.loading').outerHTML = '<div class="empty-state">No exported answer names it.</div>'; return; }
+    if (!hits.length) return '<div class="empty-state">No exported answer names it.</div>';
     const total = hits.length;
     const segbar = `<div class="seg-bar" role="img" aria-label="${ROLE_ORDER.filter((r) => groups[r]).map((r) => `${r}: ${groups[r].length}`).join(', ')}">` + ROLE_ORDER.filter((r) => groups[r]).map((r) => {
       const w = (groups[r].length / total) * 100;
       return `<span class="${r}" style="flex:${groups[r].length}" data-tip="<b>${esc(r)}</b>: ${groups[r].length} of ${total} answers<br>${esc(ROLE_HELP[r])}">${w > 9 ? groups[r].length : ''}</span>`;
     }).join('') + '</div>';
     const legend = `<div class="legend">${ROLE_ORDER.filter((r) => groups[r]).map((r) => `<span data-tip="${esc(ROLE_HELP[r])}"><i class="${r}"></i>${esc(r[0].toUpperCase() + r.slice(1))} · ${groups[r].length}</span>`).join('')}</div>`;
-    const sections = ROLE_ORDER.filter((r) => groups[r]).map((r) => {
+    const sections = ROLE_ORDER.filter((r) => groups[r]).map((r, i) => {
       const list = groups[r].sort(by((h) => (h.item.rank == null ? 99 : h.item.rank)));
-      return `<details class="box" ${r === 'rejected' || list.length <= 6 ? 'open' : ''}><summary><span class="role ${r}">${esc(r)}</span> <span class="muted">${list.length} answer${list.length === 1 ? '' : 's'} · ${esc(ROLE_HELP[r].toLowerCase())}</span></summary>
+      return `<details class="box"${i ? ' style="margin-top:10px"' : ''} ${r === 'rejected' || list.length <= 6 ? 'open' : ''}><summary><span class="role ${r}">${esc(r)}</span> <span class="muted">${list.length} answer${list.length === 1 ? '' : 's'} · ${esc(ROLE_HELP[r].toLowerCase())}</span></summary>
         <div class="in"><div class="evlist">${list.map((h) => {
           const s = D.scenarioById[D.questionById[h.question] ? D.questionById[h.question].scenario : ''];
           return `<div class="evrow"><div class="who">${aModel(h.a.model)} ${runChip(h.run)}<span class="muted">${s ? esc(s.id.toUpperCase() + ' · ' + s.title) : ''}${h.item.rank ? ' · ranked ' + h.item.rank : ''}</span><a class="small" href="${href.answer(h.run, h.question, h.a.response_id)}">Read answer →</a></div>
             <blockquote class="ev">${esc(h.item.evidence || h.item.name)}</blockquote></div>`;
         }).join('')}</div></div></details>`;
     }).join('');
-    box.querySelector('.loading').outerHTML = `<div class="card" style="margin-bottom:14px">${segbar}${legend}<p class="small muted">${total} answers name ${esc(it.name)}. Each answer is counted once, under its strongest role.</p></div><div class="stack" style="margin:0">${sections.replace(/<\/details><details/g, '</details>\n<details')}</div>`;
-    $$('#evidence .stack > details + details').forEach((d) => (d.style.marginTop = '10px'));
+    return `<div class="card" style="margin-bottom:14px">${segbar}${legend}<p class="small muted">${total} answers name ${esc(it.name)}. Each answer is counted once, under its strongest role.</p></div>
+      <div class="stack" style="margin:0">${sections}</div>`;
+  }
+
+  async function mountItem(id, token) {
+    const it = D.items[id];
+    const wait = it && $('#evidence .loading');
+    if (!wait) return;
+    try { await Promise.all(itemAnswerFiles(it).map(([r, qn]) => answersFile(r, qn))); }
+    catch (e) { if (token === routeToken) wait.outerHTML = `<div class="note">Could not load answers: ${esc(e.message)}</div>`; return; }
+    if (token === routeToken) wait.outerHTML = itemEvidence(id);
   }
 
   function pageVendor(v) {
@@ -1018,34 +1041,37 @@
       `;
   }
 
-  function pageAnswer(run, question) {
+  // Without a response id, the first answer by model name stands in.
+  const pickAnswer = (arr, rid) => arr.find((x) => x.response_id === rid) || arr.slice().sort(by((x) => modelName(x.model)))[0];
+  function answerTitle(run, question, a) {
+    const qq = D.questionById[question];
+    return `${modelName(a.model)} · ${D.scenarioById[qq.scenario].title} · ${targetLabel(qq.target)}, run ${run}`;
+  }
+
+  function pageAnswer(run, question, rid) {
     const qq = D.questionById[question];
     if (!qq) return notFound('question', question);
     const s = D.scenarioById[qq.scenario];
+    const arr = answersNow(run, question);
     return `${crumbs([['Scenarios', href.scenarios()], [s.id.toUpperCase() + ' · ' + s.title, href.scenario(s.id)], [targetLabel(qq.target) + ' · ' + formatLabel(qq.format) + ' · run ' + run]])}
-      <div id="answer"><div class="loading">Loading answer…</div></div>`;
+      <div id="answer">${arr ? answerBody(run, question, rid, arr) : '<div class="loading">Loading answer…</div>'}</div>`;
   }
 
-  async function mountAnswer(run, question, rid, token) {
+  function answerBody(run, question, rid, arr) {
+    if (!arr.length) return '<div class="empty-state">No answers exported for this question yet.</div>';
+    if (rid && !arr.some((x) => x.response_id === rid)) return notFound('answer', rid);
     const qq = D.questionById[question];
-    if (!qq) return;
-    const box = $('#answer');
-    let arr;
-    try { arr = await answersFile(run, question); }
-    catch (e) { if (token === routeToken) box.innerHTML = `<div class="error">Could not load answers.<br><pre>${esc(e.message)}</pre></div>`; return; }
-    if (token !== routeToken) return;
-    if (!arr.length) { box.innerHTML = '<div class="empty-state">No answers exported for this question yet.</div>'; return; }
-    const a = arr.find((x) => x.response_id === rid) || arr.slice().sort(by((x) => modelName(x.model)))[0];
-    const m = D.modelById[a.model] || { name: a.model, vendor: null };
     const s = D.scenarioById[qq.scenario];
+    const a = pickAnswer(arr, rid);
+    const m = D.modelById[a.model] || { name: a.model, vendor: null };
     const md = renderMarkdown(a.answer || '');
     const peers = arr.slice().sort(by((x) => modelName(x.model)));
     const pb = a.pushback || {};
     const mt = a.metrics || {};
     const prob = (p) => (p == null ? '—' : `<span class="prob"><span class="meter"><i style="width:${p * 100}%"></i></span>${(p * 100).toFixed(0)}%</span>`);
 
-    box.innerHTML = `
-      <div class="ans-layout">
+    return `
+      <div class="ans-layout" data-rid="${esc(a.response_id)}" data-title="${esc(answerTitle(run, question, a))}">
         <div>
           <div class="page-h"><div class="eyebrow">${esc(targetLabel(qq.target))} · ${esc(formatLabel(qq.format))} · ${esc(s.title)}</div>
             <h1 class="h-ic">${modelIcon(a.model, 'l')}<span>${esc(m.name)}</span></h1>
@@ -1089,15 +1115,39 @@
         </div>
         <aside class="ans-side"><div class="card"><h3>Other answers · ${peers.length}</h3>
           ${peers.map((p) => `<a class="peer ${p.response_id === a.response_id ? 'on' : ''}" href="${href.answer(run, question, p.response_id)}"><span class="nowrap">${modelIcon(p.model)}${esc(modelName(p.model))}</span><span class="first">${p.rank && p.rank.length ? itemIcon(p.rank[0]) + esc(itemName(p.rank[0])) : '—'}</span></a>`).join('')}
-          ${otherRuns(question, run)}
+          ${otherRuns(question, run, a.model)}
         </div></aside>
       </div>`;
-    if (a.response_id !== rid) history.replaceState(null, '', href.answer(run, question, a.response_id));
   }
-  function otherRuns(question, run) {
+
+  async function mountAnswer(run, question, rid, token) {
+    const box = $('#answer');
+    if (!box) return;
+    if ($('.loading', box)) {
+      let arr;
+      try { arr = await answersFile(run, question); }
+      catch (e) { if (token === routeToken) box.innerHTML = `<div class="error">Could not load answers.<br><pre>${esc(e.message)}</pre></div>`; return; }
+      if (token !== routeToken) return;
+      box.innerHTML = answerBody(run, question, rid, arr);
+    }
+    // A built page carries the answer as plain text, so it reads without JavaScript; here it becomes Markdown.
+    const plain = $('.md.plain', box);
+    if (plain) {
+      const md = renderMarkdown(plain.textContent);
+      if (!md.plain) { plain.innerHTML = md.html; plain.classList.remove('plain'); }
+    }
+    const shown = $('[data-rid]', box);
+    if (!shown) return;
+    document.title = shown.dataset.title + ' · ' + SITE;
+    if (shown.dataset.rid !== rid) history.replaceState(null, '', href.answer(run, question, shown.dataset.rid));
+  }
+  function otherRuns(question, run, model) {
     const others = D.manifest.runs.filter((r) => r.id !== run && D.manifest.files[`answers/${r.id}/${question}.json`]);
     if (!others.length) return '';
-    return `<h3 style="margin-top:14px">Same question, other runs</h3>${others.map((r) => `<a class="peer" href="${href.answer(r.id, question)}"><span>${esc(r.id)} · ${esc(r.label)}</span></a>`).join('')}`;
+    return `<h3 style="margin-top:14px">Same question, other runs</h3>${others.map((r) => {
+      const same = (answersNow(r.id, question) || []).find((x) => x.model === model);
+      return `<a class="peer" href="${href.answer(r.id, question, same && same.response_id)}"><span>${esc(r.id)} · ${esc(r.label)}</span></a>`;
+    }).join('')}`;
   }
 
   // What the experiment is, how an answer becomes a number, what it cannot show, and where the code and data live.
@@ -1266,10 +1316,14 @@
   const SITE = 'Dark Factory Index';
   const DESCRIPTION = 'What AI models recommend when you ask them how to build an agent: providers, models, frameworks and cloud platforms, searchable by model and item.';
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+  // Search engines index the pages a reader would land on: the overview, the rankings, the scenarios, about and the
+  // section lists. Single models, catalog items, companies and answers are built and linked but carry noindex: they are
+  // the data behind those pages. To open a kind of page to search, take it out of this list.
+  const NOINDEX_DETAIL = ['models', 'catalog', 'companies', 'answers'];
   function resolve(path, q) {
     const parts = path.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
     const [p0, p1, p2, p3] = parts;
-    const page = (html, extra) => Object.assign({ html, title: '', description: DESCRIPTION, nav: p0 || '', mount: null }, extra);
+    const page = (html, extra) => Object.assign({ html, title: '', description: DESCRIPTION, nav: p0 || '', mount: null, noindex: !!p1 && NOINDEX_DETAIL.includes(p0) }, extra);
     const missing = (kind, id) => page(notFound(kind, id), { title: 'Not found', status: 404 });
     const nModels = D.models.length;
     switch (p0) {
@@ -1315,16 +1369,32 @@
       }
       case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'About', description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
       case 'answers': {
-        if (!D.questionById[p2] || parts.length > 4) return missing('answer', parts.slice(1).join('/'));
+        const arr = D.runById[p1] && D.questionById[p2] ? answersNow(p1, p2) : [];
+        if (!D.runById[p1] || !D.questionById[p2] || parts.length > 4 || (arr && p3 && !arr.some((x) => x.response_id === p3))) return missing('answer', parts.slice(1).join('/'));
+        const a = arr && arr.length ? pickAnswer(arr, p3) : null;
+        const qq = D.questionById[p2];
         const token = routeToken;
-        return page(pageAnswer(p1, p2), { mount: () => mountAnswer(p1, p2, p3, token), title: 'Answer', nav: 'scenarios', noindex: true });
+        return page(pageAnswer(p1, p2, p3), {
+          mount: () => mountAnswer(p1, p2, p3, token), nav: 'scenarios',
+          title: a ? answerTitle(p1, p2, a) : 'Answer',
+          canonical: a && a.response_id !== p3 ? href.answer(p1, p2, a.response_id) : undefined,
+          description: a ? `${modelName(a.model)}’s full answer on “${D.scenarioById[qq.scenario].title}”, asked for a ${lower(targetLabel(qq.target))}${a.rank && a.rank.length ? `. Its ranking: ${a.rank.map((x, k) => `${k + 1}. ${itemName(x)}`).join(', ')}` : ''}.` : DESCRIPTION,
+        });
       }
       default: return missing('page', path);
     }
   }
 
-  // Everything the build writes as HTML. Answers are left to the browser: the page loads its answer file on demand.
+  // Everything the build writes as HTML. Answers need their files handed to setData first.
   function sitePaths() {
+    const answers = [];
+    Object.keys(D.manifest.files).forEach((f) => {
+      const m = /^answers\/([^/]+)\/([^/]+)\.json$/.exec(f);
+      if (!m || !D.runById[m[1]] || !D.questionById[m[2]]) return;
+      const arr = answersNow(m[1], m[2]);
+      if (!arr || !arr.length) return;
+      answers.push(href.answer(m[1], m[2]), ...arr.map((a) => href.answer(m[1], m[2], a.response_id)));
+    });
     return [
       '/', '/rankings/', ...rankingLayers().map((t) => href.rankings({ target: t })),
       href.models(), ...D.models.map((m) => href.model(m.id)),
@@ -1332,6 +1402,7 @@
       ...Object.keys(D.vendors).filter((v) => v && v !== 'null' && v !== 'undefined').map(href.vendor),
       href.scenarios(), ...D.scenarios.map((s) => href.scenario(s.id)),
       href.about(),
+      ...answers,
     ];
   }
 
@@ -1349,7 +1420,7 @@
     if (!prerendered) main.innerHTML = pg.html;
     $$('[data-search]', main).forEach(attachSearch);
     if (pg.mount) pg.mount();
-    document.title = (pg.title ? pg.title + ' · ' : '') + SITE;
+    if (!prerendered) document.title = (pg.title ? pg.title + ' · ' : '') + SITE;
     $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === pg.nav));
     // Entrance motion only when the page changes, not when a filter re-renders the same page, and not over
     // HTML the reader is already looking at.
@@ -1429,6 +1500,8 @@
     });
     try { await load(); }
     catch (e) {
+      // A built page is complete without the data: keep it, and lose only search and the filters.
+      if ($('#main').hasAttribute('data-prerendered')) { console.error('Could not load the data:', e); return; }
       $('#main').innerHTML = `<div class="error"><h2>Could not load the data</h2><p class="sub" style="margin:10px 0 16px">The site reads <code>${DATA}</code> with <code>fetch</code>, which browsers block on <code>file://</code>. Serve the folder over HTTP, for example:</p><pre>node tools/serve.js\n# then open http://localhost:8000</pre><p class="muted small" style="margin-top:12px">${esc(e.message)}</p></div>`;
       return;
     }
@@ -1445,7 +1518,11 @@
   // In the browser the site boots; under tools/build.js (no document) it hands the renderer to the build instead.
   if (typeof document === 'undefined') {
     window.DFI = {
-      setData(data) { Object.assign(D, data); index(); },
+      setData({ answers, ...data }) {
+        Object.assign(D, data);
+        index();
+        Object.entries(answers || {}).forEach(([path, arr]) => answerData.set(path, arr));
+      },
       resolve, sitePaths, footerHtml, SITE,
     };
     return;
