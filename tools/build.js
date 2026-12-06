@@ -66,8 +66,7 @@ async function buildShareImage() {
   const card = app.shareCard(ORIGIN);
   const file = path.join(OUT, 'assets', 'og.png');
   if (await renderShareImage(card, { iconDir: path.join(ROOT, 'assets', 'icons'), outFile: file })) {
-    const v = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 12);
-    share = { url: `${ORIGIN}/assets/og.png?v=${v}`, alt: card.alt };
+    share = { url: `${ORIGIN}/assets/og.png?v=${hashOf(file)}`, alt: card.alt };
   } else if (process.env.CI) {
     throw new Error('Playwright is not installed, so the share image cannot be drawn: run npm ci, then npx playwright install --only-shell chromium');
   } else {
@@ -76,7 +75,15 @@ async function buildShareImage() {
 }
 
 // ---------- pages ----------
-const shell = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+// Each local stylesheet and script is linked with a hash of its contents, so a deploy that changes one is fetched at
+// once and an unchanged one stays cached. The source index.html links them bare; the local server sends no-cache.
+const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 12);
+const shell = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  .replace(/(href|src)="(\/assets\/[^"?]+\.(?:css|js))(?:\?[^"]*)?"/g, (m, attr, url) => {
+    const file = path.join(ROOT, url);
+    if (!fs.existsSync(file)) throw new Error(`index.html links ${url}, which does not exist`);
+    return `${attr}="${url}?v=${hashOf(file)}"`;
+  });
 const EMPTY_MAIN = '<main id="main" tabindex="-1">\n  <div class="loading">Loading data…</div>\n</main>';
 const EMPTY_FOOT = '<div class="foot-in" id="foot"></div>';
 const DEFAULT_DESC = /<meta name="description" content="[^"]*">/;

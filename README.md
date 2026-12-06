@@ -89,7 +89,8 @@ Search (press `/`) covers models, catalog items, companies and scenarios.
 - `assets/icons.js`: which brand icon each company, model family, provider, framework and cloud gets
 - `assets/icons/`: the icon files, downloaded by `tools/fetch_icons.py`
 
-After editing an asset, bump the `?v=` number on its link in `index.html` so browsers fetch the new copy.
+The build links each stylesheet and script with a hash of its contents (`app.js?v=…`), so visitors get a changed file
+straight after a deploy and keep an unchanged one cached. Link them bare in `index.html`.
 
 ## Icons
 
