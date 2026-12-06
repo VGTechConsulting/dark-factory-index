@@ -1,0 +1,15 @@
+{
+  "name": "dark-factory-index",
+  "private": true,
+  "description": "Static site over the Dark Factory Index data. Playwright is only used to draw the share image (tools/og.js).",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node tools/build.js",
+    "serve": "node tools/serve.js",
+    "serve:dist": "node tools/serve.js dist"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
