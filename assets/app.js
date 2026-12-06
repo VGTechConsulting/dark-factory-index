@@ -1344,7 +1344,7 @@
     const nModels = D.models.length;
     switch (p0) {
       case undefined: return page(pageOverview(q), {
-        title: `${SITE}: the agent stack AI models recommend`,
+        title: `${SITE}: the agent stack AI models recommend`, dataset: true,
         description: fitDesc(`${nModels} AI models picked the framework, LLM, provider and cloud for an AI agent in ${D.scenarios.length} real situations.`, 'See their picks, and how often they favour their own.'),
       });
       case 'rankings': {
@@ -1400,7 +1400,7 @@
             'Full prompts and every answer.'),
         });
       }
-      case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'How we measure what AI models recommend', description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
+      case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'How we measure what AI models recommend', dataset: true, description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
       case 'answers': {
         const arr = D.runById[p1] && D.questionById[p2] ? answersNow(p1, p2) : [];
         if (!D.runById[p1] || !D.questionById[p2] || parts.length > 4 || (arr && p3 && !arr.some((x) => x.response_id === p3))) return missing('answer', parts.slice(1).join('/'));
@@ -1416,6 +1416,51 @@
       }
       default: return missing('page', path);
     }
+  }
+
+  // schema.org Dataset, so the data can be listed in Google Dataset Search. tools/build.js writes it as JSON-LD on the
+  // pages that set `dataset`. Everything comes from the export, so it stays current with each new one.
+  const DATA_FILES = [
+    ['rankings', 'Rankings per run, question type and situation, with company counts and own-vendor verdicts'],
+    ['grid', 'Every answer as one row: model, run, situation, question, top-three ranking, own-vendor and pushback verdicts, cost'],
+    ['scenarios', 'The situations and the full prompt for every question'],
+    ['models', 'The models tested and their recorded configurations and pricing'],
+    ['catalog', 'The catalog that picks are matched to, with the company behind each item'],
+    ['manifest', 'Runs, system prompts, counts and a hash for every file, including the per-question answer files'],
+  ];
+  function datasetLD(origin) {
+    const m = D.manifest;
+    const dates = [];
+    answerData.forEach((arr) => arr.forEach((a) => { if (a.created_at) dates.push(a.created_at.slice(0, 10)); }));
+    dates.sort();
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Dataset',
+      name: SITE,
+      alternateName: m.title,
+      description: `What ${D.models.length} AI models recommend when asked to choose the agent framework, LLM, model provider and cloud platform for an AI agent in ${D.scenarios.length} realistic situations. `
+        + `${fmtInt(m.counts.exported_answers)} answers, each read by AI evaluators that are not told which model wrote it and then reviewed by a person: `
+        + 'ranked top-three picks with word-for-word quotes, whether a model ranks its own company first, and whether it says no agent is needed. '
+        + 'With the full prompts, every answer and each model’s configuration.',
+      url: origin + '/',
+      license: 'https://creativecommons.org/licenses/by/4.0/',
+      isAccessibleForFree: true,
+      creator: { '@type': 'Organization', name: 'VG Tech', url: 'https://www.vgtc.io/' },
+      ...(dates.length ? { temporalCoverage: `${dates[0]}/${dates[dates.length - 1]}` } : {}),
+      dateModified: String(m.generated_at || '').slice(0, 10),
+      version: `${m.campaign}, catalog revision ${m.catalog_revision}`,
+      keywords: ['AI agents', 'LLM evaluation', 'LLM recommendations', 'vendor bias', 'agent frameworks', 'model providers', 'cloud platforms', 'dark factory'],
+      variableMeasured: [
+        'Top-three ranking of recommended items per answer',
+        'Own-vendor pick: the model ranks its own company first, or in its top three',
+        'Pushback: the answer says a simpler, non-AI approach would do',
+        'API cost and token counts per answer',
+      ],
+      measurementTechnique: 'Each model answers a fixed prompt once per run through its API. AI evaluators extract the ranking blind to the author model; a person reviews every answer.',
+      distribution: DATA_FILES.map(([f, what]) => ({
+        '@type': 'DataDownload', name: `${f}.json`, description: what, encodingFormat: 'application/json', contentUrl: `${origin}/data/v2/${f}.json`,
+      })),
+    };
   }
 
   // Everything the build writes as HTML. Answers need their files handed to setData first.
@@ -1556,7 +1601,7 @@
         index();
         Object.entries(answers || {}).forEach(([path, arr]) => answerData.set(path, arr));
       },
-      resolve, sitePaths, footerHtml, docTitle, SITE,
+      resolve, sitePaths, footerHtml, docTitle, datasetLD, SITE,
     };
     return;
   }

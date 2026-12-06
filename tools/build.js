@@ -63,6 +63,20 @@ const EMPTY_FOOT = '<div class="foot-in" id="foot"></div>';
 const DEFAULT_DESC = /<meta name="description" content="[^"]*">/;
 const footer = app.footerHtml();
 
+// JSON-LD inside <script>: `<` is escaped so no value can close the tag.
+const ldJSON = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+
+// Google requires a name and a description of 50 to 5000 characters; check what it needs, and that every file it
+// points to is published.
+function checkDataset(ld) {
+  const errs = [];
+  if (!ld.name) errs.push('no name');
+  if (!ld.description || ld.description.length < 50 || ld.description.length > 5000) errs.push(`description is ${ld.description.length} characters`);
+  if (!ld.temporalCoverage) errs.push('no temporalCoverage (no answer dates)');
+  for (const d of ld.distribution) if (!fs.existsSync(path.join(OUT, new URL(d.contentUrl).pathname))) errs.push(`missing ${d.contentUrl}`);
+  if (errs.length) throw new Error('Dataset markup: ' + errs.join('; '));
+}
+
 function render(urlPath, pg) {
   const title = app.docTitle(pg.title);
   const canonical = ORIGIN + (pg.canonical || urlPath);
@@ -82,6 +96,7 @@ function render(urlPath, pg) {
   ].join('\n'));
   html = replaceOnce(html, EMPTY_MAIN, `<main id="main" tabindex="-1" data-prerendered>${pg.html}</main>`);
   html = replaceOnce(html, EMPTY_FOOT, `<div class="foot-in" id="foot">${footer}</div>`);
+  if (pg.dataset) html = replaceOnce(html, '</head>', `<script type="application/ld+json">${ldJSON(app.datasetLD(ORIGIN))}</script>\n</head>`);
   if (pg.nav && html.includes(`data-nav="${pg.nav}">`)) html = replaceOnce(html, `data-nav="${pg.nav}">`, `data-nav="${pg.nav}" class="on">`);
   return html;
 }
@@ -112,6 +127,8 @@ for (const p of paths) {
 // Paths with no file get the plain shell, served with status 404; the router shows Not found.
 const notFound = replaceOnce(shell, '<meta name="viewport"', '<meta name="robots" content="noindex">\n<meta name="viewport"');
 fs.writeFileSync(path.join(OUT, '404.html'), notFound);
+
+checkDataset(app.datasetLD(ORIGIN));
 
 // ---------- sitemap and robots ----------
 const lastmod = (manifest.generated_at || '').slice(0, 10);
