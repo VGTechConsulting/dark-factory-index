@@ -79,6 +79,8 @@ async function buildShareImage() {
 // once and an unchanged one stays cached. The source index.html links them bare; the local server sends no-cache.
 const hashOf = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 12);
 const shell = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  // the router builds canonical URLs on this origin when it moves between pages, 404.html included
+  .replace('<html lang="en">', () => `<html lang="en" data-origin="${ORIGIN}">`)
   .replace(/(href|src)="(\/assets\/[^"?]+\.(?:css|js))(?:\?[^"]*)?"/g, (m, attr, url) => {
     const file = path.join(ROOT, url);
     if (!fs.existsSync(file)) throw new Error(`index.html links ${url}, which does not exist`);

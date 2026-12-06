@@ -1127,7 +1127,8 @@
   async function mountAnswer(run, question, rid, token) {
     const box = $('#answer');
     if (!box) return;
-    if ($('.loading', box)) {
+    const loading = !!$('.loading', box);
+    if (loading) {
       let arr;
       try { arr = await answersFile(run, question); }
       catch (e) { if (token === routeToken) box.innerHTML = `<div class="error">Could not load answers.<br><pre>${esc(e.message)}</pre></div>`; return; }
@@ -1142,8 +1143,15 @@
     }
     const shown = $('[data-rid]', box);
     if (!shown) return;
-    document.title = docTitle(shown.dataset.title);
-    if (shown.dataset.rid !== rid) history.replaceState(null, '', href.answer(run, question, shown.dataset.rid));
+    const url = href.answer(run, question, shown.dataset.rid);
+    if (shown.dataset.rid !== rid) history.replaceState(null, '', url);
+    // The router could not name this answer before its file loaded; now the title and head can say which one it is.
+    // A built page named it already, and this browser may not hold the data to do better.
+    if (loading) {
+      const pg = resolve(url, new URLSearchParams());
+      document.title = docTitle(pg.title);
+      updateHead(pg, url);
+    }
   }
   function otherRuns(question, run, model) {
     const others = D.manifest.runs.filter((r) => r.id !== run && D.manifest.files[`answers/${r.id}/${question}.json`]);
@@ -1518,7 +1526,7 @@
     if (!prerendered) main.innerHTML = pg.html;
     $$('[data-search]', main).forEach(attachSearch);
     if (pg.mount) pg.mount();
-    if (!prerendered) document.title = docTitle(pg.title);
+    if (!prerendered) { document.title = docTitle(pg.title); updateHead(pg, path); }
     $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === pg.nav));
     // Entrance motion only when the page changes, not when a filter re-renders the same page, and not over
     // HTML the reader is already looking at.
@@ -1528,6 +1536,35 @@
     if (changed && !pop) window.scrollTo(0, 0);
     lastPath = path;
     hideTip();
+  }
+
+  // The <head> the build wrote describes the page it was loaded as. Moving to another page rewrites what differs, so
+  // sharing (Chrome on Android shares the canonical URL), bookmarks and tools that read the live document see the page
+  // on screen. Search engines load every page on its own and never see this.
+  let siteOrigin = null, ldScript;
+  function setTag(sel, make, value) {
+    let el = document.head.querySelector(sel);
+    if (value == null) { if (el) el.remove(); return; }
+    if (!el) { el = make(); document.head.appendChild(el); }
+    el.setAttribute(el.tagName === 'LINK' ? 'href' : 'content', value);
+  }
+  const metaTag = (attr, name) => () => { const m = document.createElement('meta'); m.setAttribute(attr, name); return m; };
+  function updateHead(pg, path) {
+    if (siteOrigin === null) {
+      // The build stamps the site's address on every page; the source served locally has none and uses its own.
+      siteOrigin = document.documentElement.dataset.origin || location.origin;
+      ldScript = document.head.querySelector('script[type="application/ld+json"]');
+    }
+    const missing = pg.status === 404;
+    const url = missing ? null : siteOrigin + (pg.canonical || path);
+    setTag('meta[name="description"]', metaTag('name', 'description'), pg.description);
+    setTag('meta[name="robots"]', metaTag('name', 'robots'), pg.noindex || missing ? 'noindex' : null);
+    setTag('link[rel="canonical"]', () => Object.assign(document.createElement('link'), { rel: 'canonical' }), url);
+    setTag('meta[property="og:title"]', metaTag('property', 'og:title'), pg.title || SITE);
+    setTag('meta[property="og:description"]', metaTag('property', 'og:description'), pg.description);
+    setTag('meta[property="og:url"]', metaTag('property', 'og:url'), url);
+    // The Dataset markup can only be kept from the page that was loaded with it; it is not rebuilt in the browser.
+    if (ldScript) { if (pg.dataset) document.head.appendChild(ldScript); else ldScript.remove(); }
   }
 
   function navigate(url, { replace = false } = {}) {
