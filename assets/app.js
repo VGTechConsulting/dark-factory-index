@@ -92,10 +92,13 @@
     const w = String(label || '').replace(/\(.*?\)/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
     return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase();
   };
+  // A monogram tile for anything without a logo. The letters are SVG text, so the tile has no text baseline of its own
+  // and lines up with the words beside it exactly as a logo does.
+  const gram = (cls, letters) => `<span class="${cls} ic-gram" aria-hidden="true"><svg viewBox="0 0 16 16"><text x="8" y="8" dy=".36em" text-anchor="middle">${esc(letters)}</text></svg></span>`;
   // size: s (inline, 16px) · m (cards, 24px) · l (headings, 40px)
   function icon(key, label, size = 's') {
     const cls = `ic ic-${size}`;
-    if (!key) return `<span class="${cls} ic-gram" aria-hidden="true">${esc(initials(label))}</span>`;
+    if (!key) return gram(cls, initials(label));
     const [set, name] = key.split(':');
     if (set === 'glyph') return `<span class="${cls} ic-glyph" aria-hidden="true"><svg viewBox="0 0 24 24">${GLYPHS[name] || ''}</svg></span>`;
     const url = `/assets/icons/${set}-${name}.svg`;
@@ -1015,7 +1018,7 @@
         const vendor = D.modelById[mid] && D.modelById[mid].vendor;
         const rank = c.rank || [];
         const tip = `<b>${esc(modelName(mid))}</b> · ${esc(targetLabel(qq.target))}<br>${rank.map((x, i) => `${i + 1}. ${esc(itemName(x))}${itemOwner(x) === vendor ? ' (own company)' : ''}`).join('<br>') || 'No recommendation'}${c.pushback ? '<br><b>Pushes back:</b> a simpler, non-AI approach may do' : ''}<br><i>Click to read the answer</i>`;
-        const icons = rank.length ? rank.map((x, i) => `<span class="pk${i === 0 ? ' first' : ''}${itemOwner(x) === vendor ? ' own' : ''}">${itemIcon(x) || '<span class="ic ic-s ic-gram">?</span>'}</span>`).join('') : '<span class="none small">None</span>';
+        const icons = rank.length ? rank.map((x, i) => `<span class="pk${i === 0 ? ' first' : ''}${itemOwner(x) === vendor ? ' own' : ''}">${itemIcon(x) || gram('ic ic-s', '?')}</span>`).join('') : '<span class="none small">None</span>';
         return `<td><a class="picks3" href="${href.answer(c.run, c.question, c.response_id)}" data-tip="${esc(tip)}" aria-label="${esc(modelName(mid) + ': ' + rank.map(itemName).join(', '))}">${icons}${c.pushback ? '<span class="pb-dot"></span>' : ''}</a></td>`;
       };
       return `<section class="section"><div class="section-h"><h2>Every answer</h2>
