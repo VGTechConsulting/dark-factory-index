@@ -5,43 +5,67 @@ pick a model provider, model, agent framework or cloud platform for a described 
 
 ## Run it locally
 
-The site loads `data/v2/*.json` with `fetch`, which browsers block on `file://`, so serve the folder over HTTP:
+Every page has its own path (`/rankings/frameworks/`, `/scenarios/s2/`), so the server must answer an unknown path
+with the page shell. `tools/serve.js` does that, the way GitHub Pages does (Node 18 or later, no packages):
 
 ```sh
-python3 -m http.server 8000
+node tools/serve.js
 # open http://localhost:8000
 ```
 
-## Deploy
+That serves the source: pages render in the browser, and an edit shows on reload. To see what will be published:
 
-It is plain HTML, CSS and JavaScript with no build step. Publish the repository root to any static host (GitHub
-Pages, Netlify, Cloudflare Pages, S3). `.nojekyll` keeps GitHub Pages from processing the folder.
+```sh
+node tools/build.js       # writes dist/
+node tools/serve.js dist
+```
+
+## Build and deploy
+
+`tools/build.js` writes one HTML file per page into `dist/`, with the page already rendered, plus `sitemap.xml`,
+`robots.txt` and `404.html`. Search engines and link previews read the content without running JavaScript, and each
+page carries its own title, description and canonical URL. The pages come from `assets/app.js` itself: the build runs
+it without a document, where it returns its router instead of booting, so there is one renderer. In the browser,
+the same script takes over the page that is already there.
+
+Answer pages are not built: there are close to a thousand, and their data loads on demand. `404.html` is the page
+shell, so the router renders them in the browser; they are marked `noindex`.
+
+The build fails on a page that does not render or an internal link that leads nowhere.
+
+`.github/workflows/pages.yml` builds on every pull request and publishes `dist/` to GitHub Pages on every push to
+`main`. In the repository settings, Pages → Source must be **GitHub Actions**.
 
 ## Updating the data
 
-Replace `data/v2/` with a fresh `bench export-v2`. The site does no computation: it reads counts and verdicts as
+Replace `data/v2/` with a fresh `bench export-v2` and push; the build picks up new models, items and scenarios. The site does no computation: it reads counts and verdicts as
 exported and only joins them. Files are fetched with their `manifest.json` hash as a cache-busting key, so visitors
 get the new data straight away.
 
 ## Pages
 
-| Route | What it shows |
+| Path | What it shows |
 |---|---|
-| `#/` | Headline numbers, top picks per question type, scenarios, runs |
-| `#/rankings?run=&target=&scope=` | Full ranking for one run, question type and scenario; company counts; own-vendor table |
-| `#/models`, `#/model/{id}` | Every model tested; one model's answers per scenario, badges, configurations |
-| `#/catalog`, `#/item/{id}` | Every recommendable item; one item's standing, who ranks it, and every quote that names it |
-| `#/vendor/{id}` | A company's tested models, catalog items and how often answers pick it |
-| `#/scenarios`, `#/scenario/{id}` | Situation, prompts, per-scenario rankings and a progress grid |
-| `#/about` | What the experiment measures, how answers are evaluated, its limits, links to both repositories |
-| `#/answer/{run}/{question}/{response}` | One full answer with its ranking, extracted items, evidence and provenance |
+| `/?run=&s=` | The stack the models pick, each model's first choice per layer, headline findings |
+| `/rankings/{frameworks,models,providers,infrastructure}/?run=&scope=` | Full ranking for one question type, run and scenario; company counts; own-vendor table |
+| `/models/`, `/models/{id}/` | Every model tested; one model's answers per scenario, badges, configurations |
+| `/catalog/`, `/catalog/{id}/` | Every recommendable item; one item's standing, who ranks it, and every quote that names it |
+| `/companies/{id}/` | A company's tested models, catalog items and how often answers pick it |
+| `/scenarios/`, `/scenarios/{id}/` | Situation, prompts, per-scenario rankings and every answer |
+| `/about/` | What the experiment measures, how answers are evaluated, its limits, links to both repositories |
+| `/answers/{run}/{question}/{response}/` | One full answer with its ranking, extracted items, evidence and provenance |
+
+Filters live in the query string and are left out of links when they hold the default, so every link to a page's
+default view is its canonical URL.
 
 Search (press `/`) covers models, catalog items, companies and scenarios.
 
 ## Files
 
-- `index.html`: page shell
+- `index.html`: page shell, also the template for every built page
 - `assets/app.js`: data loading, search, routing and every page
+- `tools/build.js`: renders every page into `dist/`, with the sitemap; checks internal links
+- `tools/serve.js`: local server that falls back to the shell like GitHub Pages
 - `assets/style.css`: styles, light and dark themes
 
 - `assets/icons.js`: which brand icon each company, model family, provider, framework and cloud gets

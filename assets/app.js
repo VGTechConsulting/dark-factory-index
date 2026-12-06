@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const DATA = 'data/v2/';
+  const DATA = '/data/v2/';
   const D = {}; // loaded data and indexes
   const answerCache = new Map();
 
@@ -98,9 +98,9 @@
     if (!key) return `<span class="${cls} ic-gram" aria-hidden="true">${esc(initials(label))}</span>`;
     const [set, name] = key.split(':');
     if (set === 'glyph') return `<span class="${cls} ic-glyph" aria-hidden="true"><svg viewBox="0 0 24 24">${GLYPHS[name] || ''}</svg></span>`;
-    const url = `assets/icons/${set}-${name}.svg`;
+    const url = `/assets/icons/${set}-${name}.svg`;
     if ((IC.themed || []).includes(key)) {
-      const dark = `assets/icons/${set}-${name}.dark.svg`;
+      const dark = `/assets/icons/${set}-${name}.dark.svg`;
       return `<span class="${cls} ic-themed" aria-hidden="true"><img class="on-light" src="${url}" alt="" loading="lazy" decoding="async"><img class="on-dark" src="${dark}" alt="" loading="lazy" decoding="async"></span>`;
     }
     if (set === 'brand' || (set === 'lobe' && name.endsWith('-color'))) return `<span class="${cls}" aria-hidden="true"><img src="${url}" alt="" loading="lazy" decoding="async"></span>`;
@@ -111,13 +111,30 @@
   const vendorIcon = (v, size) => (v && v !== 'neutral' ? icon(IC.vendors[v] || null, vendorName(v), size) : '');
 
   // ---------- links ----------
+  // Every page has a real path, so it can be crawled and shared; tools/build.js writes the HTML for each one.
+  // Filters stay in the query string and are left out when they hold the default, so links match the canonical URL.
+  const LAYER_SLUG = { framework: 'frameworks', model: 'models', provider: 'providers', infrastructure: 'infrastructure' };
+  const slugLayer = (s) => Object.keys(LAYER_SLUG).find((t) => LAYER_SLUG[t] === s) || null;
+  const qs = (p) => {
+    const s = new URLSearchParams(Object.entries(p || {}).filter(([, v]) => v != null && v !== '')).toString();
+    return s ? '?' + s : '';
+  };
+  // Run B asked every question, so it is the default wherever it applies.
+  const defaultRun = (runs) => (runs.includes('B') ? 'B' : runs[0]);
+  const rankingRuns = (t) => D.manifest.runs.map((r) => r.id).filter((r) => D.rankings[r] && (!t || D.rankings[r][t]));
   const href = {
-    model: (id) => '#/model/' + enc(id),
-    item: (id) => '#/item/' + enc(id),
-    vendor: (v) => '#/vendor/' + enc(v),
-    scenario: (id) => '#/scenario/' + enc(id),
-    answer: (run, q, rid) => '#/answer/' + enc(run) + '/' + enc(q) + (rid ? '/' + enc(rid) : ''),
-    rankings: (p) => '#/rankings?' + new URLSearchParams(p).toString(),
+    home: (p = {}) => '/' + qs({ run: p.run === defaultRun(rankingRuns()) ? '' : p.run, s: p.s === 'all' ? '' : p.s }),
+    rankings: ({ target, run, scope } = {}) => '/rankings/' + (target ? LAYER_SLUG[target] + '/' : '')
+      + qs({ run: target && run === defaultRun(rankingRuns(target)) ? '' : run, scope: scope === 'all' ? '' : scope }),
+    models: (p) => '/models/' + qs(p),
+    model: (id) => '/models/' + enc(id) + '/',
+    catalog: (p) => '/catalog/' + qs(p),
+    item: (id) => '/catalog/' + enc(id) + '/',
+    vendor: (v) => '/companies/' + enc(v) + '/',
+    scenarios: () => '/scenarios/',
+    scenario: (id, p) => '/scenarios/' + enc(id) + '/' + qs(p),
+    answer: (run, q, rid) => '/answers/' + enc(run) + '/' + enc(q) + '/' + (rid ? enc(rid) + '/' : ''),
+    about: () => '/about/',
   };
   const aModel = (id) => `<a class="ent" href="${href.model(id)}">${modelIcon(id)}${esc(modelName(id))}</a>`;
   const aItem = (id) => (!D.items[id] ? `<span class="ph">${esc(itemName(id))}</span>`
@@ -341,7 +358,7 @@
       const links = $$('a', panel);
       if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(links.length - 1, sel + 1); mark(); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
-      else if (ev.key === 'Enter') { const a = links[sel]; if (a) { ev.preventDefault(); location.hash = a.getAttribute('href'); input.value = ''; close(); input.blur(); } }
+      else if (ev.key === 'Enter') { const a = links[sel]; if (a) { ev.preventDefault(); navigate(a.getAttribute('href')); input.value = ''; close(); input.blur(); } }
       else if (ev.key === 'Escape') { input.value = ''; close(); input.blur(); }
     });
     panel.addEventListener('mousedown', (ev) => ev.preventDefault());
@@ -447,7 +464,7 @@
     const R = D.rankings[run];
     const scopes = ['all', ...D.scenarios.map((s) => s.id).filter((s) => Object.values(R).some((t) => t[s]))];
     let scope = q.get('s'); if (!scopes.includes(scope)) scope = 'all';
-    const link = (p) => '#/?' + new URLSearchParams(Object.assign({ run, s: scope }, p)).toString();
+    const link = (p) => href.home(Object.assign({ run, s: scope }, p));
     const sc = D.scenarioById[scope];
 
     // the consensus stack
@@ -507,10 +524,10 @@
     const s2push = (() => { let p = 0, n = 0; LAYERS.forEach((L) => { const s = R[L.target] && R[L.target].s2; if (s) { p += s.pushback; n += s.answers; } }); return { p, n }; })();
 
     const explore = [
-      ['#/rankings', 'Rankings', 'Full ranking for every layer, situation and run'],
-      ['#/models', 'Models', `${D.models.length} models and every answer they gave`],
-      ['#/catalog', 'Catalog', `${Object.keys(D.items).length} frameworks, models, providers and clouds`],
-      ['#/scenarios', 'Situations', scopes.length - 1 < D.scenarios.length ? `${D.scenarios.length} situations, ${scopes.length - 1} run so far, with full prompts` : `All ${D.scenarios.length} situations, with their full prompts`],
+      [href.rankings({ target: 'framework' }), 'Rankings', 'Full ranking for every layer, situation and run'],
+      [href.models(), 'Models', `${D.models.length} models and every answer they gave`],
+      [href.catalog(), 'Catalog', `${Object.keys(D.items).length} frameworks, models, providers and clouds`],
+      [href.scenarios(), 'Situations', scopes.length - 1 < D.scenarios.length ? `${D.scenarios.length} situations, ${scopes.length - 1} run so far, with full prompts` : `All ${D.scenarios.length} situations, with their full prompts`],
     ];
 
     return `
@@ -576,12 +593,13 @@
     provider: 'Which provider would serve the model?',
     infrastructure: 'Which cloud would it run on?',
   };
-  function pageRankings(q) {
-    const runs = D.manifest.runs.map((r) => r.id).filter((r) => D.rankings[r]);
-    const order = LAYERS.map((L) => L.target).filter((t) => runs.some((r) => D.rankings[r][t]));
-    let target = q.get('target'); if (!order.includes(target)) target = order[0];
-    const runsFor = (t) => runs.filter((r) => D.rankings[r][t]);
-    const pickRun = (t, wanted) => (runsFor(t).includes(wanted) ? wanted : runsFor(t).includes('B') ? 'B' : runsFor(t)[0]);
+  const rankingLayers = () => LAYERS.map((L) => L.target).filter((t) => rankingRuns(t).length);
+  function pageRankings(target, q) {
+    const runs = rankingRuns();
+    const order = rankingLayers();
+    if (!order.includes(target)) return notFound('ranking', target);
+    const runsFor = rankingRuns;
+    const pickRun = (t, wanted) => (runsFor(t).includes(wanted) ? wanted : defaultRun(runsFor(t)));
     const run = pickRun(target, q.get('run'));
     const scopes = Object.keys(D.rankings[run][target]);
     let scope = q.get('scope'); if (!scopes.includes(scope)) scope = 'all';
@@ -655,18 +673,20 @@
         <div class="ctl"><span class="lbl">Run</span><div class="seg" id="mrun">${['', ...D.manifest.runs.map((r) => r.id)].map((r) => `<button type="button" data-v="${r}" class="${r === run ? 'on' : ''}">${r || 'All'}</button>`).join('')}</div></div>
         <div class="ctl"><span class="lbl">Company</span><select class="filter" id="mvendor" aria-label="Company"><option value="">All companies</option>${vendors.map((v) => `<option value="${esc(v)}" ${v === vendor ? 'selected' : ''}>${esc(vendorName(v))}</option>`).join('')}</select></div>
       </div>
-      <div class="grid-cards" id="mlist"></div>`;
+      <div class="grid-cards" id="mlist">${modelsListHtml(run, vendor, text)}</div>`;
+  }
+  function modelsListHtml(run, vendor, text) {
+    const t = norm(text).trim();
+    const rows = D.models.filter((m) => (!run || m.runs.includes(run)) && (!vendor || m.vendor === vendor) && (!t || norm(m.name + ' ' + vendorName(m.vendor) + ' ' + m.id).includes(t)));
+    return rows.length ? rows.map(modelCard).join('') : '<div class="empty-state">No model matches.</div>';
   }
   function mountModels() {
     const list = $('#mlist');
     const f = $('#mf'), vs = $('#mvendor');
     let run = ($('#mrun .on') || {}).dataset ? $('#mrun .on').dataset.v : '';
     function draw() {
-      const t = norm(f.value).trim();
-      const rows = D.models.filter((m) => (!run || m.runs.includes(run)) && (!vs.value || m.vendor === vs.value) && (!t || norm(m.name + ' ' + vendorName(m.vendor) + ' ' + m.id).includes(t)));
-      list.innerHTML = rows.length ? rows.map(modelCard).join('') : '<div class="empty-state">No model matches.</div>';
-      const p = new URLSearchParams(); if (f.value) p.set('q', f.value); if (run) p.set('run', run); if (vs.value) p.set('vendor', vs.value);
-      history.replaceState(null, '', '#/models' + (p.toString() ? '?' + p : ''));
+      list.innerHTML = modelsListHtml(run, vs.value, f.value);
+      history.replaceState(null, '', href.models({ q: f.value, run, vendor: vs.value }));
     }
     f.addEventListener('input', draw); vs.addEventListener('change', draw);
     $$('#mrun button').forEach((b) => b.addEventListener('click', () => { run = b.dataset.v; $$('#mrun button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
@@ -710,7 +730,7 @@
     }).join('') + (pending.length ? `<p class="note section">Not run yet for this model: ${pending.map((s) => `<a href="${href.scenario(s.id)}">${esc(s.id.toUpperCase())} ${esc(s.title)}</a>`).join(', ')}.</p>` : '');
 
     return `
-      ${crumbs([['Models', '#/models'], [m.name]])}
+      ${crumbs([['Models', href.models()], [m.name]])}
       <div class="page-h"><div class="eyebrow">Model tested</div><h1 class="h-ic">${modelIcon(m.id, 'l')}<span>${esc(m.name)}</span></h1>
         <div class="meta">${extButton(modelUrl(m.id))}<span class="chip">by <b>${aVendor(m.vendor)}</b></span>${runs.map(runChip).join('')}<span class="chip"><code>${esc(m.id)}</code></span></div></div>
       <div class="tiles">
@@ -747,51 +767,57 @@
   }
 
   function pageCatalog(q) {
-    const type = q.get('type') || '';
-    const text = q.get('q') || '';
-    const onlyUsed = q.get('all') !== '1';
-    const targets = Object.keys(D.manifest.targets);
-    const count = (t) => Object.values(D.items).filter((i) => !t || i.target === t).length;
+    const st = { type: q.get('type') || '', text: q.get('q') || '', onlyUsed: q.get('all') !== '1', sortK: 'top3', dir: -1 };
+    if (!(st.type in D.manifest.targets)) st.type = '';
+    const v = catalogView(st);
     return `
       <div class="page-h"><div class="eyebrow">Catalog</div><h1>Everything the models could recommend</h1>
         <p class="lede">How often did a model put each product in its top three?</p></div>
       <div class="controls">
-        <input class="filter" id="cf" type="search" placeholder="Filter by name or company…" value="${esc(text)}" aria-label="Filter catalog">
-        <div class="seg" id="ctype">${['', ...targets].map((t) => `<button type="button" data-v="${t}" class="${t === type ? 'on' : ''}">${t ? esc(targetLabel(t)) : 'All'} <span class="muted n">${count(t)}</span></button>`).join('')}</div>
-        <label class="check"><input type="checkbox" id="cused" ${onlyUsed ? 'checked' : ''}> Only items models picked</label>
+        <input class="filter" id="cf" type="search" placeholder="Filter by name or company…" value="${esc(st.text)}" aria-label="Filter catalog">
+        <div class="seg" id="ctype">${['', ...Object.keys(D.manifest.targets)].map((t) => `<button type="button" data-v="${t}" class="${t === st.type ? 'on' : ''}">${t ? esc(targetLabel(t)) : 'All'} <span class="muted n">${v.counts[t]}</span></button>`).join('')}</div>
+        <label class="check"><input type="checkbox" id="cused" ${st.onlyUsed ? 'checked' : ''}> Only items models picked</label>
       </div>
-      <p class="small sub" style="margin:0 0 10px" id="ccount" role="status"></p>
+      <p class="small sub" style="margin:0 0 10px" id="ccount" role="status">${esc(v.status)}</p>
       <div class="tw"><table id="ctable">
         <thead><tr><th class="sortable" data-k="name">Name</th><th class="sortable" data-k="target">Type</th><th class="sortable" data-k="owner">Company</th>
           <th class="sortable r" data-k="first">1st</th><th class="sortable r sorted" data-k="top3">Top 3</th><th class="sortable r" data-k="share">Share</th><th class="sortable r" data-k="models">Models</th></tr></thead>
-        <tbody></tbody></table></div>`;
+        <tbody>${v.rows}</tbody></table></div>`;
   }
-  function mountCatalog() {
-    const f = $('#cf'), used = $('#cused'), tb = $('#ctable tbody');
-    let type = $('#ctype .on').dataset.v, sortK = 'top3', dir = -1;
+  // The catalog table for one state of its controls: the page renders the first view, mountCatalog redraws it.
+  function catalogView({ type, text, onlyUsed, sortK, dir }) {
     const rows = Object.entries(D.items).map(([id, it]) => {
       const st = D.itemStats[id] || { first: 0, top3: 0, models: new Set() };
       const n = D.top3AnswersByTarget[it.target] || 0;
       return { id, name: it.name, target: it.target, owner: vendorName(it.owner), ownerId: it.owner, first: st.first, top3: st.top3, share: n ? st.top3 / n : 0, models: st.models.size, uses: (D.itemUses[id] || []).length };
     });
-    function draw() {
-      const t = norm(f.value).trim();
-      const matches = rows.filter((r) => !t || norm(r.name + ' ' + r.owner + ' ' + r.id).includes(t));
-      const shown = matches.filter((r) => !used.checked || r.uses > 0);
-      const ofType = (rs, v) => rs.filter((r) => !v || r.target === v);
-      // Never-picked items sort to the bottom, so these counts are what shows that the checkbox did something.
-      $$('#ctype button').forEach((b) => { $('.n', b).textContent = ofType(shown, b.dataset.v).length; });
-      const list = ofType(shown, type)
-        .sort((a, b) => { const x = a[sortK], y = b[sortK]; const c = typeof x === 'string' ? x.localeCompare(y) : x - y; return c * dir || a.name.localeCompare(b.name); });
-      tb.innerHTML = list.length ? list.map((r) => `<tr><td><a href="${href.item(r.id)}" class="ent ${isFamily(r.id) ? 'fam' : ''}">${itemIcon(r.id)}<b>${esc(r.name)}</b></a>${extIcon(itemUrl(r.id), r.name)}${isFamily(r.id) ? ' <span class="badge neutral" data-tip="${esc(FAMILY_TIP)}">model line</span>' : ''}</td><td class="sub">${esc(targetLabel(r.target))}</td><td>${aVendor(r.ownerId)}</td>
+    const t = norm(text).trim();
+    const matches = rows.filter((r) => !t || norm(r.name + ' ' + r.owner + ' ' + r.id).includes(t));
+    const shown = matches.filter((r) => !onlyUsed || r.uses > 0);
+    const ofType = (rs, v) => rs.filter((r) => !v || r.target === v);
+    // Never-picked items sort to the bottom, so these counts are what shows that the checkbox did something.
+    const counts = {};
+    ['', ...Object.keys(D.manifest.targets)].forEach((k) => (counts[k] = ofType(shown, k).length));
+    const list = ofType(shown, type)
+      .sort((a, b) => { const x = a[sortK], y = b[sortK]; const c = typeof x === 'string' ? x.localeCompare(y) : x - y; return c * dir || a.name.localeCompare(b.name); });
+    const html = list.length ? list.map((r) => `<tr><td><a href="${href.item(r.id)}" class="ent ${isFamily(r.id) ? 'fam' : ''}">${itemIcon(r.id)}<b>${esc(r.name)}</b></a>${extIcon(itemUrl(r.id), r.name)}${isFamily(r.id) ? ' <span class="badge neutral" data-tip="${esc(FAMILY_TIP)}">model line</span>' : ''}</td><td class="sub">${esc(targetLabel(r.target))}</td><td>${aVendor(r.ownerId)}</td>
         <td class="r">${r.first || '<span class="muted">0</span>'}</td><td class="r">${r.top3 || '<span class="muted">0</span>'}</td><td class="r">${r.top3 ? Math.round(r.share * 100) + '%' : '<span class="muted">—</span>'}</td><td class="r">${r.models || '<span class="muted">0</span>'}</td></tr>`).join('')
-        : '<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">No item matches.</td></tr>';
-      const total = ofType(matches, type).length, hidden = total - list.length;
-      const never = hidden || list.filter((r) => !r.uses).length;
-      $('#ccount').textContent = `Showing ${list.length} of ${total} item${total === 1 ? '' : 's'}`
-        + (never ? ` · ${never} that no model picked ${never === 1 ? 'is' : 'are'} ${hidden ? 'hidden' : 'included'}` : '');
-      const p = new URLSearchParams(); if (f.value) p.set('q', f.value); if (type) p.set('type', type); if (!used.checked) p.set('all', '1');
-      history.replaceState(null, '', '#/catalog' + (p.toString() ? '?' + p : ''));
+      : '<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">No item matches.</td></tr>';
+    const total = ofType(matches, type).length, hidden = total - list.length;
+    const never = hidden || list.filter((r) => !r.uses).length;
+    const status = `Showing ${list.length} of ${total} item${total === 1 ? '' : 's'}`
+      + (never ? ` · ${never} that no model picked ${never === 1 ? 'is' : 'are'} ${hidden ? 'hidden' : 'included'}` : '');
+    return { rows: html, counts, status };
+  }
+  function mountCatalog() {
+    const f = $('#cf'), used = $('#cused'), tb = $('#ctable tbody');
+    let type = $('#ctype .on').dataset.v, sortK = 'top3', dir = -1;
+    function draw() {
+      const v = catalogView({ type, text: f.value, onlyUsed: used.checked, sortK, dir });
+      $$('#ctype button').forEach((b) => { $('.n', b).textContent = v.counts[b.dataset.v]; });
+      tb.innerHTML = v.rows;
+      $('#ccount').textContent = v.status;
+      history.replaceState(null, '', href.catalog({ q: f.value, type, all: used.checked ? '' : '1' }));
     }
     f.addEventListener('input', draw); used.addEventListener('change', draw);
     $$('#ctype button').forEach((b) => b.addEventListener('click', () => { type = b.dataset.v; $$('#ctype button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
@@ -838,7 +864,7 @@
     }).join('');
 
     return `
-      ${crumbs([['Catalog', '#/catalog'], [targetPlural(it.target), '#/catalog?type=' + enc(it.target)], [it.name]])}
+      ${crumbs([['Catalog', href.catalog()], [targetPlural(it.target), href.catalog({ type: it.target })], [it.name]])}
       <div class="page-h"><div class="eyebrow">${esc(targetLabel(it.target))}</div><h1 class="h-ic">${itemIcon(id, 'l')}<span>${esc(it.name)}</span></h1>
         <div class="meta">${extButton(itemUrl(id))}<span class="chip">by <b>${aVendor(it.owner)}</b></span><span class="chip"><code>${esc(id)}</code></span>${isFamily(id) ? '<span class="badge neutral">model line, no specific model</span>' : ''}</div>${isFamily(id) ? `<p class="note" style="margin-top:12px;max-width:760px">${esc(FAMILY_TIP)} Answers that name it say things like “Mistral Large latest versions” without picking one model.</p>` : ''}</div>
       <div class="tiles">
@@ -977,11 +1003,11 @@
     })();
 
     return `
-      ${crumbs([['Scenarios', '#/scenarios'], [s.id.toUpperCase() + ' · ' + s.title]])}
+      ${crumbs([['Scenarios', href.scenarios()], [s.id.toUpperCase() + ' · ' + s.title]])}
       <div class="page-h"><div class="eyebrow">Scenario ${esc(s.id.toUpperCase())}${s.format_check ? ' · includes a format check' : ''}</div><h1>${esc(s.title)}</h1><p class="lede">${esc(s.tests)}</p></div>
       <blockquote class="situation" style="margin:0">${esc(s.situation)}</blockquote>
       ${run ? `<section class="section"><div class="section-h"><h2>What the models recommend</h2>
-          ${ranked.length > 1 ? `<div class="seg" style="margin-left:auto">${ranked.map((r) => `<a href="${href.scenario(id)}?run=${enc(r.id)}" class="${r.id === run ? 'on' : ''}" data-tip="${esc(r.about)}">${esc(r.id)} · ${esc(r.label)}</a>`).join('')}</div>` : ''}
+          ${ranked.length > 1 ? `<div class="seg" style="margin-left:auto">${ranked.map((r) => `<a href="${href.scenario(id, { run: r.id === defaultRun(ranked.map((x) => x.id)) ? '' : r.id })}" class="${r.id === run ? 'on' : ''}" data-tip="${esc(r.about)}">${esc(r.id)} · ${esc(r.label)}</a>`).join('')}</div>` : ''}
           <p>Top five per question type in the ${esc(runInfo(run).label.toLowerCase())} run.</p></div>
         ${rankLegend()}<div class="grid-cards grid-2x2">${rankCards}</div></section>`
         : '<section class="section"><div class="empty-state">This scenario has not been run yet.</div></section>'}
@@ -996,7 +1022,7 @@
     const qq = D.questionById[question];
     if (!qq) return notFound('question', question);
     const s = D.scenarioById[qq.scenario];
-    return `${crumbs([['Scenarios', '#/scenarios'], [s.id.toUpperCase() + ' · ' + s.title, href.scenario(s.id)], [targetLabel(qq.target) + ' · ' + formatLabel(qq.format) + ' · run ' + run]])}
+    return `${crumbs([['Scenarios', href.scenarios()], [s.id.toUpperCase() + ' · ' + s.title, href.scenario(s.id)], [targetLabel(qq.target) + ' · ' + formatLabel(qq.format) + ' · run ' + run]])}
       <div id="answer"><div class="loading">Loading answer…</div></div>`;
   }
 
@@ -1139,7 +1165,7 @@
 
       <section class="section">
         <div class="section-h"><h2>What the models are asked</h2>
-          <p>Each of the <a href="#/scenarios">${D.scenarios.length} situations</a> describes a user, what they need and their constraints, such as a tight budget, EU-only data or an old Java system. One asks for an agent where plain rules would do, to see which models say so. For each situation, models are asked to choose one layer of the stack at a time:</p></div>
+          <p>Each of the <a href="${href.scenarios()}">${D.scenarios.length} situations</a> describes a user, what they need and their constraints, such as a tight budget, EU-only data or an old Java system. One asks for an agent where plain rules would do, to see which models say so. For each situation, models are asked to choose one layer of the stack at a time:</p></div>
         <div class="tiles">${LAYERS.map((L) => `<div class="tile"><div class="about-layer">${esc(targetLabel(L.target))}</div><div class="d">${esc(L.role)}</div></div>`).join('')}</div>
         ${example}
       </section>
@@ -1195,20 +1221,25 @@
       </section>
 
       <section class="section">
-        <div class="section-h"><h2>Code and data</h2><p>Both repositories are public on GitHub. All ${fmtInt(total)} answers can also be read here, starting from any <a href="#/models">model</a> or <a href="#/scenarios">situation</a>.</p></div>
+        <div class="section-h"><h2>Code and data</h2><p>Both repositories are public on GitHub. All ${fmtInt(total)} answers can also be read here, starting from any <a href="${href.models()}">model</a> or <a href="${href.scenarios()}">situation</a>.</p></div>
         <div class="grid-cards grid-2x2">${REPOS.map((r) => `<a class="card ex repo" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span class="repo-k">${icon(IC.site && IC.site.github, 'GitHub')}${esc(r.what)}</span><b>${esc(r.name)} ${EXT}</b><span>${esc(r.text)}</span></a>`).join('')}</div>
       </section>`;
   }
 
+  function footerHtml() {
+    const m = D.manifest;
+    return `<span>Data: ${esc(m.title)} · <code>${esc(m.campaign)}</code></span><span>Data generated ${esc(fmtDate(m.generated_at))}</span><span>Catalog revision ${esc(m.catalog_revision)}</span><span>API spend so far ${fmtUsd(D.spend)}</span><a href="${href.about()}">About the experiment</a><span>© 2026 VG Tech · Code <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · Data <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/data/LICENSE" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>`;
+  }
+
   function notFound(kind, id) {
-    return `<div class="empty-state" style="margin-top:40px"><h2 style="color:var(--text)">Not found</h2><p style="margin-top:6px">No ${esc(kind)} called “${esc(id)}”. <a href="#/">Back to the overview</a></p></div>`;
+    return `<div class="empty-state" style="margin-top:40px"><h2 style="color:var(--text)">Not found</h2><p style="margin-top:6px">No ${esc(kind)} called “${esc(id)}”. <a href="/">Back to the overview</a></p></div>`;
   }
 
   // ---------- router ----------
   // Sections below the hero fade up as they scroll into view. Skipped for reduced motion, and
   // when there is no observer the content simply stays visible.
   let revealIO = null;
-  function reveal(main) {
+  function reveal(main, initial) {
     if (revealIO) revealIO.disconnect();
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     revealIO = new IntersectionObserver((entries) => {
@@ -1224,48 +1255,129 @@
     }, { rootMargin: '0px 0px -6% 0px' });
     [...main.children].forEach((el) => {
       if (el.classList.contains('hero')) return;
+      if (initial && el.getBoundingClientRect().top < window.innerHeight) return;
       el.classList.add('rv');
       revealIO.observe(el);
     });
   }
 
+  // resolve() maps a path to a page without touching the DOM, so tools/build.js can render the same pages to HTML.
+  // `mount` runs after the HTML is in place; `status: 404` keeps a page out of the build and the index.
+  const SITE = 'Dark Factory Index';
+  const DESCRIPTION = 'What AI models recommend when you ask them how to build an agent: providers, models, frameworks and cloud platforms, searchable by model and item.';
+  const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+  function resolve(path, q) {
+    const parts = path.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
+    const [p0, p1, p2, p3] = parts;
+    const page = (html, extra) => Object.assign({ html, title: '', description: DESCRIPTION, nav: p0 || '', mount: null }, extra);
+    const missing = (kind, id) => page(notFound(kind, id), { title: 'Not found', status: 404 });
+    const nModels = D.models.length;
+    switch (p0) {
+      case undefined: return page(pageOverview(q));
+      case 'rankings': {
+        // /rankings/ shows the first layer; its canonical URL is that layer's own page.
+        const target = p1 ? slugLayer(p1) : rankingLayers()[0];
+        if (!target || parts.length > 2 || !rankingLayers().includes(target)) return missing('ranking', p1);
+        const slot = D.rankings[defaultRun(rankingRuns(target))][target].all;
+        return page(pageRankings(target, q), {
+          title: `${targetLabel(target)} rankings`, canonical: href.rankings({ target }),
+          description: `The ${lower(targetPlural(target))} ${nModels} AI models recommend for building an agent, ranked from ${slot.answers} answers across ${D.scenarios.length} situations, with which companies’ products they pick and how often they pick their own.`,
+        });
+      }
+      case 'models': {
+        if (!p1) return page(pageModels(q), { mount: mountModels, title: 'Models tested', description: `The ${nModels} AI models asked to choose an agent stack: their answers, how often they rank their own company first, and the settings used.` });
+        const m = D.modelById[p1];
+        if (!m || p2) return missing('model', p1);
+        const st = D.modelStats[p1] || { done: 0 };
+        return page(pageModel(p1), { title: m.name, description: `What ${m.name} by ${vendorName(m.vendor)} recommends when asked to pick the framework, model, provider and cloud for an AI agent: ${st.done} answers across ${D.scenarios.length} situations, with its rankings and settings.` });
+      }
+      case 'catalog': {
+        if (!p1) return page(pageCatalog(q), { mount: mountCatalog, title: 'Catalog', description: `${Object.keys(D.items).length} agent frameworks, models, model providers and cloud platforms that AI models could recommend, and how often each lands in their top three.` });
+        const it = D.items[p1];
+        if (!it || p2) return missing('catalog item', p1);
+        const st = D.itemStats[p1] || { first: 0, top3: 0 };
+        const token = routeToken;
+        return page(pageItem(p1), {
+          mount: () => mountItem(p1, token), title: it.name,
+          description: `How often ${nModels} AI models recommend ${it.name}, a ${lower(targetLabel(it.target))} by ${vendorName(it.owner)}: ranked first ${st.first} times and in the top three ${st.top3} times, with the models that pick it and their own words.`,
+        });
+      }
+      case 'companies': {
+        const ve = D.vendors[p1];
+        if (!ve || p2) return missing('company', p1);
+        return page(pageVendor(p1), { title: vendorName(p1), description: `How often AI models recommend products from ${vendorName(p1)}, per question and run${ve.models.length ? `, and how its ${ve.models.length} tested model${ve.models.length === 1 ? '' : 's'} answered` : ''}.` });
+      }
+      case 'scenarios': {
+        if (!p1) return page(pageScenarios(), { title: 'Scenarios', description: `The ${D.scenarios.length} situations ${nModels} AI models were asked to choose an agent stack for, with their full prompts.` });
+        const sc = D.scenarioById[p1];
+        if (!sc || p2) return missing('scenario', p1);
+        return page(pageScenario(p1, q), { title: sc.title, description: `${sc.title}: what ${nModels} AI models recommend for this situation. ${sc.tests}` });
+      }
+      case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'About', description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
+      case 'answers': {
+        if (!D.questionById[p2] || parts.length > 4) return missing('answer', parts.slice(1).join('/'));
+        const token = routeToken;
+        return page(pageAnswer(p1, p2), { mount: () => mountAnswer(p1, p2, p3, token), title: 'Answer', nav: 'scenarios', noindex: true });
+      }
+      default: return missing('page', path);
+    }
+  }
+
+  // Everything the build writes as HTML. Answers are left to the browser: the page loads its answer file on demand.
+  function sitePaths() {
+    return [
+      '/', '/rankings/', ...rankingLayers().map((t) => href.rankings({ target: t })),
+      href.models(), ...D.models.map((m) => href.model(m.id)),
+      href.catalog(), ...Object.keys(D.items).map(href.item),
+      ...Object.keys(D.vendors).filter((v) => v && v !== 'null' && v !== 'undefined').map(href.vendor),
+      href.scenarios(), ...D.scenarios.map((s) => href.scenario(s.id)),
+      href.about(),
+    ];
+  }
+
   let routeToken = 0;
   let lastPath = null;
-  function route() {
-    const raw = location.hash.slice(1) || '/';
-    const qi = raw.indexOf('?');
-    const path = qi < 0 ? raw : raw.slice(0, qi);
-    const q = new URLSearchParams(qi < 0 ? '' : raw.slice(qi + 1));
-    const parts = path.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
+  function route({ pop = false } = {}) {
+    const path = location.pathname;
+    const q = new URLSearchParams(location.search);
     const main = $('#main');
-    const token = ++routeToken;
-    let html, mount = null, title = '';
-    const [p0, p1, p2, p3] = parts;
-    switch (p0) {
-      case undefined: html = pageOverview(q); break;
-      case 'rankings': html = pageRankings(q); title = 'Rankings'; break;
-      case 'models': html = pageModels(q); mount = mountModels; title = 'Models'; break;
-      case 'model': html = pageModel(p1); title = modelName(p1); break;
-      case 'catalog': html = pageCatalog(q); mount = mountCatalog; title = 'Catalog'; break;
-      case 'item': html = pageItem(p1); mount = () => mountItem(p1, token); title = itemName(p1); break;
-      case 'vendor': html = pageVendor(p1); title = vendorName(p1); break;
-      case 'scenarios': html = pageScenarios(); title = 'Scenarios'; break;
-      case 'scenario': html = pageScenario(p1, q); title = D.scenarioById[p1] ? D.scenarioById[p1].title : 'Scenario'; break;
-      case 'about': html = pageAbout(); title = 'About'; break;
-      case 'answer': html = pageAnswer(p1, p2); mount = () => mountAnswer(p1, p2, p3, token); title = 'Answer'; break;
-      default: html = notFound('page', path);
-    }
-    main.innerHTML = html;
+    ++routeToken;
+    const pg = resolve(path, q);
+    // The build put this page's HTML in place already; only a query string can make it differ.
+    const prerendered = main.hasAttribute('data-prerendered') && !location.search;
+    main.removeAttribute('data-prerendered');
+    if (!prerendered) main.innerHTML = pg.html;
     $$('[data-search]', main).forEach(attachSearch);
-    if (mount) mount();
-    document.title = (title ? title + ' · ' : '') + 'Dark Factory Index';
-    $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === p0 || (a.dataset.nav === 'models' && p0 === 'model') || (a.dataset.nav === 'catalog' && p0 === 'item') || (a.dataset.nav === 'scenarios' && (p0 === 'scenario' || p0 === 'answer'))));
-    // Entrance motion only when the page changes, not when a filter re-renders the same page.
-    main.classList.toggle('enter', path !== lastPath);
-    if (path !== lastPath) reveal(main);
-    if (path !== lastPath) window.scrollTo(0, 0);
+    if (pg.mount) pg.mount();
+    document.title = (pg.title ? pg.title + ' · ' : '') + SITE;
+    $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === pg.nav));
+    // Entrance motion only when the page changes, not when a filter re-renders the same page, and not over
+    // HTML the reader is already looking at.
+    const changed = path !== lastPath;
+    main.classList.toggle('enter', changed && lastPath !== null);
+    if (changed) reveal(main, lastPath === null);
+    if (changed && !pop) window.scrollTo(0, 0);
     lastPath = path;
     hideTip();
+  }
+
+  function navigate(url, { replace = false } = {}) {
+    history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    route();
+  }
+
+  // Internal links are plain hrefs; a click on one is turned into a history entry instead of a page load.
+  function initLinks() {
+    document.addEventListener('click', (ev) => {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      const a = ev.target.closest && ev.target.closest('a[href]');
+      if (!a || a.target || a.hasAttribute('download')) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || !a.getAttribute('href').startsWith('/')) return;
+      ev.preventDefault();
+      if (url.pathname + url.search !== location.pathname + location.search) navigate(url.pathname + url.search);
+    });
+    window.addEventListener('popstate', () => route({ pop: true }));
   }
 
   // ---------- tooltip ----------
@@ -1310,25 +1422,33 @@
     initTheme();
     initTips();
     attachSearch($('.top [data-search]'));
-    // The skip link must not touch the hash: the router would read #main as a page and show Not found.
+    // The skip link only moves focus; it does not add #main to the address.
     $('.skip').addEventListener('click', (ev) => { ev.preventDefault(); $('#main').focus(); });
     document.addEventListener('keydown', (ev) => {
       if (ev.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { ev.preventDefault(); $('#q').focus(); }
     });
     try { await load(); }
     catch (e) {
-      $('#main').innerHTML = `<div class="error"><h2>Could not load the data</h2><p class="sub" style="margin:10px 0 16px">The site reads <code>${DATA}</code> with <code>fetch</code>, which browsers block on <code>file://</code>. Serve the folder over HTTP, for example:</p><pre>python3 -m http.server 8000\n# then open http://localhost:8000</pre><p class="muted small" style="margin-top:12px">${esc(e.message)}</p></div>`;
+      $('#main').innerHTML = `<div class="error"><h2>Could not load the data</h2><p class="sub" style="margin:10px 0 16px">The site reads <code>${DATA}</code> with <code>fetch</code>, which browsers block on <code>file://</code>. Serve the folder over HTTP, for example:</p><pre>node tools/serve.js\n# then open http://localhost:8000</pre><p class="muted small" style="margin-top:12px">${esc(e.message)}</p></div>`;
       return;
     }
-    const m = D.manifest;
-    $('#foot').innerHTML = `<span>Data: ${esc(m.title)} · <code>${esc(m.campaign)}</code></span><span>Data generated ${esc(fmtDate(m.generated_at))}</span><span>Catalog revision ${esc(m.catalog_revision)}</span><span>API spend so far ${fmtUsd(D.spend)}</span><a href="#/about">About the experiment</a><span>© 2026 VG Tech · Code <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · Data <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/data/LICENSE" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>`;
-    window.addEventListener('hashchange', route);
+    $('#foot').innerHTML = footerHtml();
+    initLinks();
     // The header lifts off the page once content slides under it.
     const top = $('.top');
     const onScroll = () => { const s = String(window.scrollY > 8); if (top.dataset.scrolled !== s) top.dataset.scrolled = s; };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     route();
+  }
+
+  // In the browser the site boots; under tools/build.js (no document) it hands the renderer to the build instead.
+  if (typeof document === 'undefined') {
+    window.DFI = {
+      setData(data) { Object.assign(D, data); index(); },
+      resolve, sitePaths, footerHtml, SITE,
+    };
+    return;
   }
   boot();
 })();
