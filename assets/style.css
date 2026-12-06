@@ -883,7 +883,6 @@ a, button, .chip, .peer, .rl-row, tbody td, .search input, .filter { transition:
 details.box > summary::before { transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
 
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes grow { from { transform: scaleX(0); } }
   @keyframes draw { from { transform: translateX(-50%) scaleX(0); } }
@@ -892,30 +891,19 @@ details.box > summary::before { transition: transform .2s cubic-bezier(.2, .7, .
 
   /* fill-mode is backwards only: a finished animation must not leave a stacking context behind,
      or the search panel would slide under the section that follows it */
-  /* scroll reveal: app.js tags each block .rv on a page change and adds .in when it enters view */
-  .rv { opacity: 0; transform: translateY(22px); transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
-  .rv.in { opacity: 1; transform: none; }
-  .rv:not(.in) .bar, .rv:not(.in) .meter i, .rv:not(.in) .seg-bar { animation: none; }
-  main.enter > .hero > * { animation: rise .8s cubic-bezier(.2, .7, .2, 1) backwards; }
-  main.enter > .hero > h1 { animation-delay: .08s; }
-  main.enter > .hero > p { animation-delay: .18s; }
+  /* Blocks of the page never move: no fade-ups, no rising cards. Motion stays inside them, on the data. */
   main.enter > .hero::after, main.enter > .page-h::after { animation: draw 1s cubic-bezier(.2, .7, .2, 1) backwards; }
-  main.enter .rv.in .layer { animation: rise .7s cubic-bezier(.2, .7, .2, 1) backwards; }
-  main.enter .rv.in .layer:nth-child(1) { animation-delay: .1s; }
-  main.enter .rv.in .layer:nth-child(2) { animation-delay: .18s; }
-  main.enter .rv.in .layer:nth-child(3) { animation-delay: .26s; }
-  main.enter .rv.in .layer:nth-child(4) { animation-delay: .34s; }
 
-  /* bars grow from the axis whenever the numbers change */
+  /* bars grow from the axis whenever the numbers change; below the fold they wait until their section scrolls into
+     view (app.js tags each section .rv and adds .in), so the growth is seen rather than finished off screen */
   .bar, .meter i, .seg-bar { transform-origin: left center; animation: grow .9s cubic-bezier(.2, .7, .2, 1) backwards; }
-  main.enter .rv.in .bar, main.enter .rv.in .meter i, main.enter .rv.in .seg-bar { animation-delay: .3s; }
+  .rv:not(.in) .bar, .rv:not(.in) .meter i, .rv:not(.in) .seg-bar { animation: none; }
 
   .hero::before { animation: drift 18s ease-in-out infinite alternate; }
   .search-panel:not([hidden]) { animation: drop .2s cubic-bezier(.2, .7, .2, 1); }
   .tip:not([hidden]) { animation: fade .15s ease; }
   details.box[open] > .in { animation: fade .3s ease; }
 }
-@media print { .rv { opacity: 1; transform: none; } }
 .evrow { grid-template-columns: 250px minmax(0, 1fr); gap: 24px; }
 .evrow .who { flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 @media (max-width: 640px) { .evrow { grid-template-columns: minmax(0, 1fr); gap: 8px; } }

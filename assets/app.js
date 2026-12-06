@@ -1319,21 +1319,17 @@
   }
 
   // ---------- router ----------
-  // Sections below the hero fade up as they scroll into view. Skipped for reduced motion, and
-  // when there is no observer the content simply stays visible.
+  // Bars in a section below the fold grow when that section scrolls into view, not unseen on load. The sections
+  // themselves do not move. Skipped for reduced motion, where nothing animates.
   let revealIO = null;
   function reveal(main, initial) {
     if (revealIO) revealIO.disconnect();
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     revealIO = new IntersectionObserver((entries) => {
-      let n = 0;
       entries.forEach((en) => {
         if (!en.isIntersecting) return;
-        const el = en.target;
-        el.style.transitionDelay = `${n++ * 90}ms`;
-        el.classList.add('in');
-        revealIO.unobserve(el);
-        setTimeout(() => { el.style.transitionDelay = ''; }, 1200);
+        en.target.classList.add('in');
+        revealIO.unobserve(en.target);
       });
     }, { rootMargin: '0px 0px -6% 0px' });
     [...main.children].forEach((el) => {
