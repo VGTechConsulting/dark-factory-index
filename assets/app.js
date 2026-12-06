@@ -489,7 +489,8 @@
       const w = picks[0];
       const next = picks.slice(1, 3);
       const tip = `<b>${esc(itemName(w.id))}</b><br>First choice in ${w.first} of ${slot.answers} answers<br>In the top three of ${w.top3}`;
-      return `<a class="layer" href="${href.item(w.id)}">
+      // The card sums up this layer's ranking, so it opens the full ranking in the same situation and run.
+      return `<a class="layer" href="${href.rankings({ target: L.target, run, scope })}">
         ${head}
         <div class="layer-pick"><span class="layer-win">${itemIcon(w.id, 'l')}<span>${esc(itemName(w.id))}</span></span>
           ${next.length ? `<span class="layer-next">then ${next.map((x) => `<span class="nowrap">${itemIcon(x.id)}${esc(itemName(x.id))}</span>`).join(', ')}</span>` : ''}</div>
