@@ -116,6 +116,9 @@ fs.writeFileSync(path.join(OUT, '404.html'), notFound);
 // ---------- sitemap and robots ----------
 const lastmod = (manifest.generated_at || '').slice(0, 10);
 const indexed = pages.filter(({ path: p, pg }) => !pg.noindex && (!pg.canonical || pg.canonical === p));
+for (const { path: p, pg } of indexed) {
+  if (pg.description.length > 160) console.warn(`warning: ${p} has a ${pg.description.length}-character description; search results cut it at about 155`);
+}
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
   + indexed.map(({ path: p }) => `  <url><loc>${esc(ORIGIN + p)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`).join('\n')
   + '\n</urlset>\n');

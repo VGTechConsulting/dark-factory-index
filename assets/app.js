@@ -1322,8 +1322,15 @@
     provider: 'Model providers AI models recommend, ranked',
     infrastructure: 'Cloud platforms AI models recommend, ranked',
   };
-  const DESCRIPTION = 'What AI models recommend when you ask them how to build an agent: providers, models, frameworks and cloud platforms, searchable by model and item.';
+  const DESCRIPTION = 'We asked AI models to pick the framework, LLM, provider and cloud for an AI agent in real situations. See what they recommend, and how often they pick their own.';
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+  // Search results show about 155 characters of a description. Sentences go in order of importance, and each one is
+  // added only while the whole still fits, so the snippet never ends mid-thought.
+  const DESC_MAX = 155;
+  const fitDesc = (...sentences) => sentences.filter(Boolean).reduce((acc, x) => (!acc ? x : (acc + ' ' + x).length <= DESC_MAX ? acc + ' ' + x : acc), '');
+  const andList = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+  // The leading picks in one view of the rankings, for descriptions.
+  const leaders = (slot, n) => stackPicks(slot).slice(0, n).map((x) => itemName(x.id));
   // Search engines index the pages a reader would land on: the overview, the rankings, the scenarios, about and the
   // section lists. Single models, catalog items, companies and answers are built and linked but carry noindex: they are
   // the data behind those pages. To open a kind of page to search, take it out of this list.
@@ -1335,7 +1342,10 @@
     const missing = (kind, id) => page(notFound(kind, id), { title: 'Not found', status: 404 });
     const nModels = D.models.length;
     switch (p0) {
-      case undefined: return page(pageOverview(q), { title: `${SITE}: the agent stack AI models recommend` });
+      case undefined: return page(pageOverview(q), {
+        title: `${SITE}: the agent stack AI models recommend`,
+        description: fitDesc(`${nModels} AI models picked the framework, LLM, provider and cloud for an AI agent in ${D.scenarios.length} real situations.`, 'See their picks, and how often they favour their own.'),
+      });
       case 'rankings': {
         // /rankings/ shows the first layer; its canonical URL is that layer's own page.
         const target = p1 ? slugLayer(p1) : rankingLayers()[0];
@@ -1343,7 +1353,10 @@
         const slot = D.rankings[defaultRun(rankingRuns(target))][target].all;
         return page(pageRankings(target, q), {
           title: RANKING_TITLE[target] || `${targetPlural(target)} AI models recommend, ranked`, canonical: href.rankings({ target }),
-          description: `The ${lower(targetPlural(target))} ${nModels} AI models recommend for building an agent, ranked from ${slot.answers} answers across ${D.scenarios.length} situations, with which companies’ products they pick and how often they pick their own.`,
+          description: fitDesc(
+            `${slot.answers} answers from ${nModels} AI models, ranked.`,
+            ((l) => (l.length ? `${l[0]} leads${l.length > 1 ? `, then ${andList(l.slice(1))}` : ''}.` : ''))(leaders(slot, 3)),
+            'Plus how often each model picks its own company.'),
         });
       }
       case 'models': {
@@ -1370,10 +1383,21 @@
         return page(pageVendor(p1), { title: vendorName(p1), description: `How often AI models recommend products from ${vendorName(p1)}, per question and run${ve.models.length ? `, and how its ${ve.models.length} tested model${ve.models.length === 1 ? '' : 's'} answered` : ''}.` });
       }
       case 'scenarios': {
-        if (!p1) return page(pageScenarios(), { title: `${D.scenarios.length} scenarios: the agent stack AI models recommend for each`, description: `The ${D.scenarios.length} situations ${nModels} AI models were asked to choose an agent stack for, with their full prompts.` });
+        if (!p1) return page(pageScenarios(), { title: `${D.scenarios.length} scenarios: the agent stack AI models recommend for each`, description: fitDesc(`${D.scenarios.length} real situations, from a family assistant to EU clinic notes, where ${nModels} AI models chose an agent stack.`, 'Each with its prompt, rankings and every answer.') });
         const sc = D.scenarioById[p1];
         if (!sc || p2) return missing('scenario', p1);
-        return page(pageScenario(p1, q), { title: `${sc.title}: what AI models recommend`, description: `${sc.title}: what ${nModels} AI models recommend for this situation. ${sc.tests}` });
+        const R = D.rankings[defaultRun(rankingRuns())] || {};
+        const tops = LAYERS.map((L) => R[L.target] && R[L.target][p1]).filter(Boolean);
+        const picks = tops.map((sl) => leaders(sl, 1)[0]).filter(Boolean);
+        const asked = tops.reduce((n, sl) => n + sl.answers, 0), push = tops.reduce((n, sl) => n + sl.pushback, 0);
+        return page(pageScenario(p1, q), {
+          title: `${sc.title}: what AI models recommend`,
+          description: fitDesc(
+            `What ${nModels} AI models recommend for “${sc.title}”.`,
+            asked && push / asked >= 0.2 ? `${pct(push, asked)}% of answers say you may not need an agent at all.` : '',
+            picks.length ? `Top picks: ${andList(picks)}.` : '',
+            'Full prompts and every answer.'),
+        });
       }
       case 'about': return p1 ? missing('page', path) : page(pageAbout(), { title: 'How we measure what AI models recommend', description: `How the ${SITE} works: what ${nModels} AI models are asked, how each answer is reviewed and counted, and what the results cannot tell you.` });
       case 'answers': {
