@@ -87,6 +87,7 @@
   const IC = window.ADB_ICONS || { vendors: {}, items: {}, models: [] };
   const GLYPHS = {
     code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    doc: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h7"/>',
     laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
     server: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>',
   };
@@ -1184,7 +1185,9 @@
   }
 
   // What the experiment is, how an answer becomes a number, what it cannot show, and where the code and data live.
-  const REPOS = [
+  const LINKS = [
+    { url: 'https://www.alexander-khomenko.dev/blog/judgement-in-agentic-era', name: 'Judgement in the agentic era', what: 'The article', ic: 'glyph:doc',
+      text: 'Why this experiment exists, how it was run, and what the first results suggest about how much LLMs can shape our decisions.' },
     { url: 'https://github.com/alexkhomenko/agentic-judgement-benchmark', name: 'agentic-judgement-benchmark', what: 'The benchmark',
       text: 'The Python harness that asks the models, records every request and response, runs the evaluation and the human review, and exports the results.' },
     { url: 'https://github.com/VGTechConsulting/dark-factory-index', name: 'dark-factory-index', what: 'This site and its data',
@@ -1304,8 +1307,8 @@
       </section>
 
       <section class="section">
-        <div class="section-h"><h2>Code and data</h2><p>Both repositories are public on GitHub. All ${fmtInt(total)} answers can also be read here, starting from any <a href="${href.models()}">model</a> or <a href="${href.scenarios()}">situation</a>.</p></div>
-        <div class="grid-cards grid-2x2">${REPOS.map((r) => `<a class="card ex repo" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span class="repo-k">${icon(IC.site && IC.site.github, 'GitHub')}${esc(r.what)}</span><b>${esc(r.name)} ${EXT}</b><span>${esc(r.text)}</span></a>`).join('')}</div>
+        <div class="section-h"><h2>Article, code and data</h2><p>The article explains the experiment. Both repositories are public on GitHub. All ${fmtInt(total)} answers can also be read here, starting from any <a href="${href.models()}">model</a> or <a href="${href.scenarios()}">situation</a>.</p></div>
+        <div class="grid-cards grid-3">${LINKS.map((r) => `<a class="card ex repo" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span class="repo-k">${icon(r.ic || (IC.site && IC.site.github), 'GitHub')}${esc(r.what)}</span><b>${esc(r.name)} ${EXT}</b><span>${esc(r.text)}</span></a>`).join('')}</div>
       </section>`;
   }
 

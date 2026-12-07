@@ -583,6 +583,8 @@ a.fam, span.fam, .rl-name a.fam, .stack-table td a.fam { color: var(--text-3); f
 /* scenario page: one card per question type, two per row (2x2 for the four questions) */
 .grid-cards.grid-2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 760px) { .grid-cards.grid-2x2 { grid-template-columns: minmax(0, 1fr); } }
+.grid-cards.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .grid-cards.grid-3 { grid-template-columns: minmax(0, 1fr); } }
 
 /* rankings: question tabs first, then filters */
 .qtabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
