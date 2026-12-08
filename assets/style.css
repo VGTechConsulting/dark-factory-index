@@ -981,3 +981,12 @@ html:root a:hover .ic img, html:root a:focus-visible .ic img, html:root tr:hover
   .named tbody tr:hover td { background: none; }
   .named tbody tr:hover { background: var(--surface-2); }
 }
+
+/* search results on phones: the title gets the full width and the detail line sits under it, lined up
+   with the title text (past the 16px icon and its 6px gap), instead of squeezing both onto one line. */
+@media (max-width: 640px) {
+  .search-panel a { flex-direction: column; align-items: stretch; gap: 2px; }
+  .search-panel a .t { max-width: none; align-items: flex-start; }
+  .search-panel a .t .ic { margin-top: 3px; }
+  .search-panel a .s { margin-left: 22px; }
+}
