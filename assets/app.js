@@ -380,7 +380,7 @@
         const order = Object.keys(groups).sort((a, b) => res.findIndex((e) => e.kind === a) - res.findIndex((e) => e.kind === b) || KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
         let i = 0;
         panel.innerHTML = order.map((k) => `<div class="grp">${esc(k)}</div>` + groups[k].slice(0, 8).map((e) =>
-          `<a href="${e.href}" role="option" data-i="${i++}"><span class="t">${e.icon ? e.icon() : ''}${highlight(e.title, q)}</span><span class="s">${esc(e.sub)}</span></a>`).join('')).join('');
+          `<a href="${e.href}" role="option" data-i="${i++}"><span class="t">${e.icon ? e.icon() : ''}<span>${highlight(e.title, q)}</span></span><span class="s">${esc(e.sub)}</span></a>`).join('')).join('');
       }
       panel.hidden = false;
       mark();
