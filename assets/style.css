@@ -964,3 +964,20 @@ html:root a:hover .ic img, html:root a:focus-visible .ic img, html:root tr:hover
   .rl-head > div { font-size: 9.5px; letter-spacing: .06em; }
 }
 @media (max-width: 640px) { .crumbs { margin: 0 0 -8px; } }
+
+/* "Everything it named": an item's icon, name and official-page link stay on one line; evidence wraps
+   instead of widening the table. On phones each row stacks (rank beside name, role and evidence below)
+   so the table fits the screen without scrolling sideways. */
+.named .nm-l { white-space: nowrap; }
+.named .ev { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .named thead { display: none; }
+  .named tr { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; padding: 12px 10px; border-bottom: 1px solid var(--rule); }
+  .named tr:last-child { border-bottom: none; }
+  .named td { display: block; padding: 0; border: none; }
+  .named td.r { text-align: left; }
+  .named td.rc, .named td.evc { grid-column: 2; }
+  .named .nm-l { white-space: normal; }
+  .named tbody tr:hover td { background: none; }
+  .named tbody tr:hover { background: var(--surface-2); }
+}
