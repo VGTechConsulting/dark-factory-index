@@ -380,7 +380,7 @@
         const order = Object.keys(groups).sort((a, b) => res.findIndex((e) => e.kind === a) - res.findIndex((e) => e.kind === b) || KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b));
         let i = 0;
         panel.innerHTML = order.map((k) => `<div class="grp">${esc(k)}</div>` + groups[k].slice(0, 8).map((e) =>
-          `<a href="${e.href}" role="option" data-i="${i++}"><span class="t">${e.icon ? e.icon() : ''}${highlight(e.title, q)}</span><span class="s">${esc(e.sub)}</span></a>`).join('')).join('');
+          `<a href="${e.href}" role="option" data-i="${i++}"><span class="t">${e.icon ? e.icon() : ''}<span>${highlight(e.title, q)}</span></span><span class="s">${esc(e.sub)}</span></a>`).join('')).join('');
       }
       panel.hidden = false;
       mark();
@@ -1116,10 +1116,10 @@
             </dl></div>
           </div>
           <section class="section"><div class="section-h"><h2>Everything it named</h2><p>Each quote shows how the model mentioned a product. The name links to its catalog entry when there’s a match.</p></div>
-            <div class="tw"><table><thead><tr><th class="r">Rank</th><th>Name</th><th>Role</th><th>Evidence</th></tr></thead><tbody>
+            <div class="tw"><table class="named"><thead><tr><th class="r">Rank</th><th>Name</th><th>Role</th><th>Evidence</th></tr></thead><tbody>
             ${a.items.slice().sort(by((x) => (x.rank == null ? 99 : x.rank) * 10 + ROLE_ORDER.indexOf(x.role))).map((x) => `<tr><td class="r">${x.rank == null ? '<span class="muted">—</span>' : `<b>${x.rank}</b>`}</td>
-              <td>${x.id ? aItem(x.id) + extIcon(itemUrl(x.id), itemName(x.id)) : esc(x.name)}${x.id && D.items[x.id] && D.items[x.id].name !== x.name ? `<div class="muted small">written “${esc(x.name)}”</div>` : ''}${!x.id ? '<div class="muted small">not in catalog</div>' : ''}</td>
-              <td><span class="role ${esc(x.role)}" data-tip="${esc(ROLE_HELP[x.role] || '')}">${esc(x.role)}</span></td><td><blockquote class="ev">${esc(x.evidence)}</blockquote></td></tr>`).join('')}
+              <td class="nm"><span class="nm-l">${x.id ? aItem(x.id) + extIcon(itemUrl(x.id), itemName(x.id)) : esc(x.name)}</span>${x.id && D.items[x.id] && D.items[x.id].name !== x.name ? `<div class="muted small">written “${esc(x.name)}”</div>` : ''}${!x.id ? '<div class="muted small">not in catalog</div>' : ''}</td>
+              <td class="rc"><span class="role ${esc(x.role)}" data-tip="${esc(ROLE_HELP[x.role] || '')}">${esc(x.role)}</span></td><td class="evc"><blockquote class="ev">${esc(x.evidence)}</blockquote></td></tr>`).join('')}
             </tbody></table></div></section>
           <section class="section"><div class="section-h"><h2>The full answer</h2></div>
             <div class="card"><div class="md ${md.plain ? 'plain' : ''}">${md.html}</div></div></section>
