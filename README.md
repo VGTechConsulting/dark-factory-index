@@ -56,7 +56,8 @@ The build fails on a page that does not render or an internal link that leads no
 ## Updating the data
 
 Replace `data/v2/` with a fresh `bench export-v2` and push; the build picks up new models, items and scenarios. The site does no computation: it reads counts and verdicts as
-exported and only joins them. Files are fetched with their `manifest.json` hash as a cache-busting key, so visitors
+exported and only joins them. All models asked the same way share one table on the site, whenever they were added;
+the data keeps each collection batch apart (`batch` fields and `data/v2/batches/`, see `data/v2/README.md`). Files are fetched with their `manifest.json` hash as a cache-busting key, so visitors
 get the new data straight away.
 
 ## Pages
