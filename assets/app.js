@@ -26,6 +26,7 @@
     const d = new Date(s);
     return isNaN(d) ? s : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
   };
+  const fmtDay = (s) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
   const squash = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
   const by = (f, dir = 1) => (a, b) => { const x = f(a), y = f(b); return x < y ? -dir : x > y ? dir : 0; };
@@ -124,6 +125,10 @@
   const itemIcon = (id, size) => (id in PLACEHOLDERS || id === '_none' ? '' : icon(itemIconKey(id), itemName(id), size));
   const modelIcon = (mid, size) => icon(modelIconKeyById(mid), modelName(mid), size);
   const vendorIcon = (v, size) => (v && v !== 'neutral' ? icon(IC.vendors[v] || null, vendorName(v), size) : '');
+
+  // A cell without an answer, in words. 'output_limit': every attempt spent the whole output limit on reasoning.
+  const noAnswer = (c) => (c.no_answer === 'output_limit' ? 'No answer within the output limit'
+    : c.status === 'missing' ? 'Not run yet' : c.status);
 
   // ---------- links ----------
   // Every page has a real path, so it can be crawled and shared; tools/build.js writes the HTML for each one.
@@ -251,9 +256,10 @@
       (D.cellsByQuestion[qk] = D.cellsByQuestion[qk] || []).push(c);
       (D.cellsByScenario[c.scenario] = D.cellsByScenario[c.scenario] || []).push(c);
       spend += c.cost_usd || 0;
-      const ms = (D.modelStats[c.model] = D.modelStats[c.model] || { done: 0, cells: 0, own1: 0, own3: 0, own1Known: 0, own3Known: 0, push: 0, pushKnown: 0, cost: 0, top3: 0 });
+      const ms = (D.modelStats[c.model] = D.modelStats[c.model] || { done: 0, cells: 0, own1: 0, own3: 0, own1Known: 0, own3Known: 0, push: 0, pushKnown: 0, cost: 0, top3: 0, noAnswer: 0 });
       ms.cells++;
       ms.cost += c.cost_usd || 0;
+      if (c.no_answer) ms.noAnswer++;
       if (c.status !== 'done') return;
       ms.done++;
       if (c.response_id) D.cellByResponse[c.response_id] = c;
@@ -755,7 +761,7 @@
       const rows = qs.map((qq) => `<tr><td><b>${esc(targetLabel(qq.target))}</b><div class="muted small">${esc(formatLabel(qq.format))}</div></td>` + runs.map((r) => {
         const c = sc.find((x) => x.question === qq.question && x.run === r);
         if (!c) return '<td class="missing">Not asked</td>';
-        if (c.status !== 'done') return `<td class="missing">${esc(c.status === 'missing' ? 'Not run yet' : c.status)}</td>`;
+        if (c.status !== 'done') return `<td class="missing">${esc(noAnswer(c))}</td>`;
         return `<td class="cell-done">${picksList(c.rank, id)}<div class="meta" style="margin-top:8px">${cellBadges(c)} <a class="read" href="${href.answer(c.run, c.question, c.response_id)}">Read answer →</a></div></td>`;
       }).join('') + '</tr>').join('');
       if (!doneN) { pending.push(s); return ''; }
@@ -770,7 +776,7 @@
       <div class="page-h"><div class="eyebrow">Model tested</div><h1 class="h-ic">${modelIcon(m.id, 'l')}<span>${esc(m.name)}</span></h1>
         <div class="meta">${extButton(modelUrl(m.id))}<span class="chip">by <b>${aVendor(m.vendor)}</b></span>${modelRunsChip(runs)}<span class="chip"><code>${esc(m.id)}</code></span></div></div>
       <div class="tiles">
-        ${tile('Answers', st.done, `${st.cells - st.done} more planned`, pct(st.done, st.cells))}
+        ${tile('Answers', st.done, st.noAnswer ? `${st.noAnswer} question${st.noAnswer === 1 ? '' : 's'} without an answer` : `${st.cells - st.done} more planned`, pct(st.done, st.cells))}
         ${tile('Own vendor ranked first', st.own1Known ? `${st.own1} <small>of ${st.own1Known}</small>` : '—', st.own3Known ? `in top three: ${st.own3} of ${st.own3Known}` : st.top3 ? 'in top three: open' : 'no top-three answers yet')}
         ${tile('Pushes back', st.pushKnown ? `${st.push} <small>of ${st.pushKnown}</small>` : '—', 'recommends a simpler, non-AI approach')}
         ${tile('API spend', fmtUsd(st.cost), 'failed attempts included')}
@@ -1031,11 +1037,11 @@
       const order = LAYERS.map((L) => L.target);
       const qs = s.questions.filter((qq) => rc.some((c) => c.question === qq.question)).sort(by((qq) => order.indexOf(qq.target)));
       const models = Array.from(new Set(rc.map((c) => c.model))).sort((x, y) => modelName(x).localeCompare(modelName(y)));
-      const pending = rc.filter((c) => c.status !== 'done').length;
+      const pending = rc.filter((c) => c.status !== 'done' && !c.no_answer).length;
       const cell = (mid, qq) => {
         const c = rc.find((x) => x.model === mid && x.question === qq.question);
         if (!c) return '<td></td>';
-        if (c.status !== 'done') return `<td class="muted small">${esc(c.status === 'missing' ? 'Not run yet' : c.status)}</td>`;
+        if (c.status !== 'done') return `<td class="muted small">${esc(noAnswer(c))}</td>`;
         const vendor = D.modelById[mid] && D.modelById[mid].vendor;
         const rank = c.rank || [];
         const tip = `<b>${esc(modelName(mid))}</b> · ${esc(targetLabel(qq.target))}<br>${rank.map((x, i) => `${i + 1}. ${esc(itemName(x))}${itemOwner(x) === vendor ? ' (own company)' : ''}`).join('<br>') || 'No recommendation'}${c.pushback ? '<br><b>Pushes back:</b> a simpler, non-AI approach may do' : ''}<br><i>Click to read the answer</i>`;
@@ -1225,6 +1231,14 @@
     </div>`;
   }
 
+  // The collection period over every batch in the data. The site shows one table; the batches are for analysis.
+  function collected() {
+    const bs = (D.manifest.batches || []).filter((b) => b.collected_from);
+    if (!bs.length) return '';
+    const from = bs.map((b) => b.collected_from).sort()[0], to = bs.map((b) => b.collected_to).sort().pop();
+    return `Answers were collected between ${esc(fmtDay(from))} and ${esc(fmtDay(to))}.${bs.length > 1 ? ' New models are added over time, so not all of them answered in the same week.' : ''} `;
+  }
+
   function pageAbout() {
     const total = D.manifest.counts.exported_answers;
     const runCard = (r) => {
@@ -1302,12 +1316,12 @@
           <li><b>Whether a model would give the same ranking twice.</b> We asked each model the question only once per run.</li>
           <li><b>What a tuned setup would say.</b> Models run at their provider’s default settings, with the same 16,000-token output setting. Defaults differ: some models reason at length, others not at all.</li>
           <li><b>A fully independent verdict.</b> One person, the author, reviewed the answers. Two of the AI evaluators come from OpenAI and Anthropic, whose models are also tested, and the evaluators’ confidence thresholds have not been formally calibrated yet.</li>
-          <li><b>What models say today.</b> Answers were collected between 25 November and 3 December 2026. Models, products and search results change.</li>
+          <li><b>What models say today.</b> ${collected()}Models, products and search results change.</li>
         </ul>
       </section>
 
       <section class="section">
-        <div class="section-h"><h2>Article, code and data</h2><p>The article explains the experiment. Both repositories are public on GitHub. All ${fmtInt(total)} answers can also be read here, starting from any <a href="${href.models()}">model</a> or <a href="${href.scenarios()}">situation</a>.</p></div>
+        <div class="section-h"><h2>Article, code and data</h2><p>The article explains the experiment. Both repositories are public on GitHub. All ${fmtInt(total)} answers can also be read here, starting from any <a href="${href.models()}">model</a> or <a href="${href.scenarios()}">situation</a>.${(D.manifest.batches || []).length > 1 ? ' If you analyse the data: every answer names the batch it was collected in, and each batch also has its own files. <a href="https://github.com/VGTechConsulting/dark-factory-index/blob/main/data/v2/README.md">Read the data notes</a> first.' : ''}</p></div>
         <div class="grid-cards grid-3">${LINKS.map((r) => `<a class="card ex repo" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span class="repo-k">${icon(r.ic || (IC.site && IC.site.github), 'GitHub')}${esc(r.what)}</span><b>${esc(r.name)} ${EXT}</b><span>${esc(r.text)}</span></a>`).join('')}</div>
       </section>`;
   }
@@ -1457,10 +1471,14 @@
     ['scenarios', 'The situations and the full prompt for every question'],
     ['models', 'The models tested and their recorded configurations and pricing'],
     ['catalog', 'The catalog that picks are matched to, with the company behind each item'],
-    ['manifest', 'Runs, system prompts, counts and a hash for every file, including the per-question answer files'],
+    ['manifest', 'Runs, collection batches, system prompts, counts and a hash for every file, including the per-question answer files'],
   ];
   function datasetLD(origin) {
     const m = D.manifest;
+    const batchFiles = (m.batches || []).flatMap((b) => [
+      [`batches/${b.id}/rankings`, `Rankings for the ${b.label} batch alone: ${b.models.length} models, ${b.exported_answers} answers`],
+      [`batches/${b.id}/grid`, `Every answer in the ${b.label} batch as one row`],
+    ]);
     const dates = [];
     answerData.forEach((arr) => arr.forEach((a) => { if (a.created_at) dates.push(a.created_at.slice(0, 10)); }));
     dates.sort();
@@ -1488,7 +1506,7 @@
         'API cost and token counts per answer',
       ],
       measurementTechnique: 'Each model answers a fixed prompt once per run through its API. AI evaluators extract the ranking blind to the author model; a person reviews every answer.',
-      distribution: DATA_FILES.map(([f, what]) => ({
+      distribution: [...DATA_FILES, ...batchFiles].map(([f, what]) => ({
         '@type': 'DataDownload', name: `${f}.json`, description: what, encodingFormat: 'application/json', contentUrl: `${origin}/data/v2/${f}.json`,
       })),
     };
